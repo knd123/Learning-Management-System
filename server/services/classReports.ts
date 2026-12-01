@@ -78,6 +78,10 @@ export async function sendClassReport(deps: Deps, session: ClassSession, course:
 
     const due = homework ? ` Homework: ${homework.title}${homework.dueAt ? `, due ${moment(homework.dueAt, tz)}` : ''}.` : '';
     await notify(deps, student.id, `Class report: ${course.title}`, `Covered: ${report.topicsCovered}.${due}`, `/student/classes/${course.id}`);
+    // Homework the student hasn't handed in yet gets its own notice, straight to the hand-in page.
+    if (homework && !(await deps.store.get<Submission>(C.submissions, `${homework.id}__${student.id}`))) {
+      await notify(deps, student.id, 'Homework awaiting submission', `${homework.title} (${course.title})${homework.dueAt ? ` is due ${moment(homework.dueAt, tz)}` : ' is waiting for you'}. Do it on paper, then upload a photo of each page and hand it in.`, `/student/homework/${homework.id}`);
+    }
     const parents = await deps.store.find<UserRecord>(C.users, { role: 'parent' }, { arrayContains: { field: 'linkedStudentIds', value: student.id } });
     for (const parent of parents.filter((p) => p.active)) {
       await notify(deps, parent.id, `${firstName(student.displayName)}'s class report: ${course.title}`, `Covered: ${report.topicsCovered}.${due}`, `/parent/students/${student.id}`);

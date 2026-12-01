@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import type { HomeworkDataRow, MentorSessionDetail, PendingClassReport, StudentCourseDetail } from '../shared/api.ts';
+import type { HomeworkDataRow, MentorSessionDetail, PendingClassReport, StudentCourseDetail, StudentOverview } from '../shared/api.ts';
 import type { AppNotification, Course, Homework, PublicUser } from '../shared/types.ts';
 import { Client, heldReport, seedAdmin, startHarness, type Harness } from './helpers.ts';
 
@@ -118,6 +118,13 @@ describe('the class report: after class, to the family, in the class folder', ()
 
     const told = (await student.get<{ notifications: AppNotification[] }>('/api/notifications')).notifications.find((n) => n.title === 'Class report: Math with Nahom')!;
     assert.equal(told.link, `/student/classes/${course.id}`);
+    const [homeworkId] = (await student.get<Array<{ id: string }>>('/api/student/homework')).map((h) => h.id);
+    const awaiting = (await student.get<{ notifications: AppNotification[] }>('/api/notifications')).notifications.filter((n) => n.title === 'Homework awaiting submission');
+    assert.equal(awaiting.length, 1);
+    assert.equal(awaiting[0].body, 'AI homework (Math with Nahom) is due Sun, Oct 11, 6:00 PM EDT. Do it on paper, then upload a photo of each page and hand it in.');
+    assert.equal(awaiting[0].link, `/student/homework/${homeworkId}`);
+    const overview = await student.get<StudentOverview>('/api/student/overview');
+    assert.deepEqual(overview.homeworkDue.map((h) => h.id), [homeworkId], 'the dashboard lists it until it is handed in');
     assert.ok((await parent.get<{ notifications: AppNotification[] }>('/api/notifications')).notifications.some((n) => n.title === 'Nahom’s class report: Math with Nahom'.replace('’', "'")));
 
     const before = reportEmails().length;
@@ -155,5 +162,13 @@ describe('the class report: after class, to the family, in the class folder', ()
     const text = JSON.stringify(rows);
     for (const secret of ['Nahom', 'Sara', '@']) assert.ok(!text.includes(secret), `no ${secret}`);
     await mentor.get('/api/admin/homework-data', 403);
+  });
+
+  it('takes the homework off the dashboard once it is handed in', async () => {
+    const [homeworkId] = (await student.get<StudentOverview>('/api/student/overview')).homeworkDue.map((h) => h.id);
+    const form = new FormData();
+    form.set('text', 'My answers are in the photo.');
+    await student.form(`/api/student/homework/${homeworkId}/submit`, form);
+    assert.deepEqual((await student.get<StudentOverview>('/api/student/overview')).homeworkDue, []);
   });
 });

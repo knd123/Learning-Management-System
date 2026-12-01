@@ -1,6 +1,6 @@
-import { BookOpen, CalendarDays, ClipboardList, Sparkles } from 'lucide-react';
+import { BookOpen, CalendarDays, ClipboardList, PenLine, Sparkles } from 'lucide-react';
 import { Link } from 'react-router';
-import type { StudentOverview } from '../../../shared/api.ts';
+import type { HomeworkView, StudentOverview } from '../../../shared/api.ts';
 import { missingStudentDetails } from '../../../shared/profile.ts';
 import { HomeworkCard } from '../../components/Homework.tsx';
 import { RecentClasses } from '../../components/RecentClasses.tsx';
@@ -35,6 +35,8 @@ export default function StudentHome() {
         </h1>
         <p className="mt-1 text-ink-soft">Here's what's coming up for you.</p>
       </div>
+
+      <HomeworkAwaiting homework={data.homeworkDue} />
 
       {missing.length > 0 && (
         <Card className="flex flex-wrap items-center justify-between gap-4 border-amber-200 bg-amber-50">
@@ -167,5 +169,47 @@ export default function StudentHome() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Shown at the top of the dashboard while any homework is not handed in; gone once it all is. */
+const AWAITING_SHOWN = 5;
+
+function HomeworkAwaiting({ homework }: { homework: HomeworkView[] }) {
+  if (!homework.length) return null;
+  const shown = homework.slice(0, AWAITING_SHOWN);
+  return (
+    <Card className="border-amber-300 bg-amber-50">
+      <p className="flex items-center gap-2 font-semibold text-amber-900">
+        <PenLine className="size-5" />
+        Homework awaiting submission{homework.length > 1 ? ` (${homework.length})` : ''}
+      </p>
+      <ul className="mt-3 flex flex-col divide-y divide-amber-200">
+        {shown.map((h) => (
+          <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+            <span className="min-w-0">
+              <span className="block font-medium">{h.title}</span>
+              <span className="text-sm text-ink-soft">
+                {h.courseTitle}
+                {h.dueAt && (
+                  <span className={h.status === 'late' ? 'font-semibold text-red-700' : undefined}>
+                    {' · '}
+                    {h.status === 'late' ? 'Past due' : 'Due'} {fmtDateTime(h.dueAt)} ({fmtRelative(h.dueAt)})
+                  </span>
+                )}
+              </span>
+            </span>
+            <ButtonLink to={`/student/homework/${h.id}`} size="sm">
+              Go to homework
+            </ButtonLink>
+          </li>
+        ))}
+      </ul>
+      {homework.length > AWAITING_SHOWN && (
+        <Link to="/student/homework" className="mt-2 inline-block text-sm font-semibold text-amber-900 hover:underline">
+          See all {homework.length} →
+        </Link>
+      )}
+    </Card>
   );
 }
