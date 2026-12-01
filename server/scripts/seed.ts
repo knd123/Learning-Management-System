@@ -135,7 +135,7 @@ async function main() {
         title: `${topic} practice`,
         instructions: `1. Review your notes on ${topic.toLowerCase()}.\n2. Complete the practice set in the worksheet.\n3. Write one question you still have about today's lesson.\n\nHand in a photo of your work or type your answers.`,
         attachments: [{ kind: 'link', url: 'https://docs.google.com/document/d/demo-worksheet/edit', name: 'Worksheet' }],
-        dueAt: new Date(new Date(s.startAt).getTime() + 6 * ONE_DAY).toISOString(),
+        dueAt: new Date(new Date(assignedAt).getTime() + ONE_DAY).toISOString(),
         assignedAt,
         createdAt: assignedAt,
         updatedAt: assignedAt,
@@ -173,7 +173,7 @@ async function main() {
       }
       for (const [k, sid] of c.studentIds.entries()) {
         if ((i + k) % 5 === 4) continue; // a few missed assignments
-        const submittedAt = new Date(new Date(assignedAt).getTime() + 2 * ONE_DAY).toISOString();
+        const submittedAt = new Date(new Date(assignedAt).getTime() + 18 * ONE_HOUR).toISOString();
         if (new Date(submittedAt) > now) continue;
         const sub: Submission = {
           id: `${homework.id}__${sid}`,

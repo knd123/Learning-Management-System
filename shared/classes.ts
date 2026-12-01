@@ -11,6 +11,15 @@ export const NOT_HELD_REASONS: Record<NotHeldReason, string> = {
 export const MAKEUP_DAYS_BEFORE = 7;
 export const MAKEUP_DAYS_AFTER = 14;
 
+/** Homework set in a class report is due this many hours after the report is sent. */
+export const HOMEWORK_DUE_HOURS = 24;
+
+/** The due date a class report sets for its homework: 24 hours after it is sent, rounded up to the hour. */
+export function defaultHomeworkDue(sentAt: number): Date {
+  const hour = 3_600_000;
+  return new Date(Math.ceil((sentAt + HOMEWORK_DUE_HOURS * hour) / hour) * hour);
+}
+
 /** Largest slides file or homework worksheet a mentor can upload, in MB (each file). */
 export const MAX_CLASS_FILE_MB = 5;
 

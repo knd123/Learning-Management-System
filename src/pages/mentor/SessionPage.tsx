@@ -3,7 +3,7 @@ import { CalendarClock, CalendarX2, CheckCircle2, PlayCircle, Video, VideoOff } 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import type { MentorCourseDetail, MentorSessionDetail } from '../../../shared/api.ts';
-import { classFileProblem, MAKEUP_DAYS_AFTER, MAKEUP_DAYS_BEFORE, MAX_CLASS_FILE_MB, NOT_HELD_REASONS, RESCHEDULE_MAX_PROPOSALS, RESCHEDULE_NOTICE_HOURS } from '../../../shared/classes.ts';
+import { classFileProblem, defaultHomeworkDue, MAKEUP_DAYS_AFTER, MAKEUP_DAYS_BEFORE, MAX_CLASS_FILE_MB, NOT_HELD_REASONS, RESCHEDULE_MAX_PROPOSALS, RESCHEDULE_NOTICE_HOURS } from '../../../shared/classes.ts';
 import type { AttendanceMark, ClassNotHeld, NotHeldReason } from '../../../shared/types.ts';
 import { AttachmentLink } from '../../components/Attachments.tsx';
 import { emptyHomework, HomeworkFields, homeworkPayload, homeworkProblem, type HomeworkDraft } from '../../components/HomeworkFields.tsx';
@@ -128,9 +128,15 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
   const [held, setHeld] = useState(initialHeld);
   const courseDetail = useApi<MentorCourseDetail>(hwMode === 'existing' && editing ? `/api/mentor/courses/${course.id}` : null);
 
+  // The suggested due date is 24 hours after the report is sent: it is shown now and,
+  // if the mentor leaves it as it is, set again from the moment they press send.
+  const [suggestedDue, setSuggestedDue] = useState('');
   useEffect(() => {
-    if (!report) setHw((h) => ({ ...h, dueAt: h.dueAt || toLocalInput(new Date(new Date(session.startAt).getTime() + 6 * 86_400_000)) }));
-  }, [report, session.startAt]);
+    if (report) return;
+    const due = toLocalInput(defaultHomeworkDue(Date.now()));
+    setSuggestedDue(due);
+    setHw((h) => ({ ...h, dueAt: h.dueAt || due }));
+  }, [report]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -157,7 +163,8 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
       }
       if (slidesFile) form.set('slides', slidesFile);
       if (hwMode === 'new') {
-        form.set('homework', JSON.stringify({ mode: 'new', ...homeworkPayload(hw) }));
+        const sent = suggestedDue && hw.dueAt === suggestedDue ? { ...hw, dueAt: toLocalInput(defaultHomeworkDue(Date.now())) } : hw;
+        form.set('homework', JSON.stringify({ mode: 'new', ...homeworkPayload(sent) }));
         hw.files.forEach((f) => form.append('homeworkFiles', f));
       } else {
         form.set('homework', JSON.stringify({ mode: 'existing', homeworkId: existingHw }));
@@ -314,7 +321,7 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
               </button>
             ))}
           </div>
-          {hwMode === 'new' && <HomeworkFields courseId={course.id} value={hw} onChange={setHw} aiEnabled={data.aiEnabled} classTopics={topics} worksheetRequired allowLinks={false} />}
+          {hwMode === 'new' && <HomeworkFields courseId={course.id} value={hw} onChange={setHw} aiEnabled={data.aiEnabled} classTopics={topics} worksheetRequired allowLinks={false} dueHint={hw.dueAt === suggestedDue ? 'In your local time: 24 hours after you send this report. Change it if you need to.' : undefined} />}
           {hwMode === 'existing' && (
             <Field label="Homework">
               {(fid) => (

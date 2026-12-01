@@ -60,6 +60,7 @@ export function homeworkPayload(draft: HomeworkDraft) {
 export function homeworkProblem(draft: HomeworkDraft, worksheetRequired: boolean): string | null {
   if (!draft.topic.trim()) return 'Say what the homework practises (its topic).';
   if (worksheetRequired && !draft.files.length) return 'Attach the homework worksheet.';
+  if (draft.dueAt && fromLocalInput(draft.dueAt) && new Date(fromLocalInput(draft.dueAt)).getTime() < Date.now()) return 'The due date has already passed. Choose a later one.';
   return draft.files.map((f) => classFileProblem(f, 'worksheet')).find(Boolean) || null;
 }
 
@@ -75,6 +76,7 @@ export function HomeworkFields({
   classTopics,
   worksheetRequired = false,
   allowLinks = true,
+  dueHint,
 }: {
   courseId: string;
   value: HomeworkDraft;
@@ -84,6 +86,8 @@ export function HomeworkFields({
   classTopics?: string;
   worksheetRequired?: boolean;
   allowLinks?: boolean;
+  /** Replaces the due date's usual hint. */
+  dueHint?: string;
 }) {
   const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,7 +158,7 @@ export function HomeworkFields({
         {(id) => <Input id={id} value={value.title} onChange={(e) => set({ title: e.target.value })} placeholder={value.topic || 'e.g. Fractions practice'} />}
       </Field>
       <Field label="Instructions">{(id) => <Textarea id={id} rows={6} value={value.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="What should the student do and hand in?" />}</Field>
-      <Field label="Due" hint="In your local time.">
+      <Field label="Due" hint={dueHint || 'In your local time.'}>
         {(id) => <Input id={id} type="datetime-local" value={value.dueAt} onChange={(e) => set({ dueAt: e.target.value })} className="max-w-xs" />}
       </Field>
       <div>
