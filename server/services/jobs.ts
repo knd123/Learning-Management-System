@@ -17,6 +17,7 @@ import { generateParentReport, reportIdFor, sendParentReport } from './reports.t
 import { ensureSessions } from './schedule.ts';
 import { getSettings } from './settings.ts';
 import { sendClientAgreementReminders } from './clientAgreements.ts';
+import { sendMissedHomeworkReminders } from './missedHomework.ts';
 
 export interface JobResult {
   ranAt: string;
@@ -24,6 +25,7 @@ export interface JobResult {
   remindersSent: number;
   agreementReminders: number;
   clientAgreementReminders: number;
+  missedHomeworkEmails: number;
   curriculumWindowEmails: number;
   quizzesGenerated: number;
   quizSittingsClosed: number;
@@ -271,6 +273,7 @@ export async function runScheduledJobs(deps: Deps): Promise<JobResult> {
     remindersSent: 0,
     agreementReminders: 0,
     clientAgreementReminders: 0,
+    missedHomeworkEmails: 0,
     curriculumWindowEmails: 0,
     quizzesGenerated: 0,
     quizSittingsClosed: 0,
@@ -302,6 +305,9 @@ export async function runScheduledJobs(deps: Deps): Promise<JobResult> {
     }],
     ['client agreement reminders', async () => {
       result.clientAgreementReminders = await sendClientAgreementReminders(deps);
+    }],
+    ['missed homework', async () => {
+      result.missedHomeworkEmails = await sendMissedHomeworkReminders(deps, settings);
     }],
     ['curriculum', () => announceCurriculumWindow(deps, result)],
     ['quizzes', () => generateDueQuizzes(deps, courses, result)],

@@ -602,6 +602,7 @@ export type EmailKind =
   | 'no_video'
   | 'mentor_standards'
   | 'reschedule'
+  | 'missed_homework'
   | 'test';
 
 /**
