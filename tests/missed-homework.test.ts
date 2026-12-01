@@ -62,9 +62,8 @@ describe('parents hear when their child misses three homework assignments in a r
     await math('m2', '2026-11-05T23:00:00.000Z');
     await math('m3', '2026-11-06T23:00:00.000Z');
     await handIn('s1', binaScience, bina, '2026-11-04T20:00:00.000Z');
-    await handIn('old', abelMath, abel, '2026-11-02T10:00:00.000Z');
-    assert.equal(await tick('2026-11-04T12:00:00Z'), 0, 'Abel: 1 missed (the older one was handed in)');
-    assert.equal(await tick('2026-11-06T12:00:00Z'), 0, 'Abel: 2 missed; Bina handed in Science');
+    assert.equal(await tick('2026-11-04T12:00:00Z'), 0, 'Abel: 1 missed since counting began');
+    assert.equal(await tick('2026-11-06T12:00:00Z'), 0, 'Abel: 2 missed since counting began (the one missed before does not count); Bina handed in Science');
   });
 
   it("emails the parents (not the student) once the third in a row goes past due, across the child's classes", async () => {

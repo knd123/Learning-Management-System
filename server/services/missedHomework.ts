@@ -10,6 +10,13 @@ export const MISSED_HOMEWORK_STREAK = 3;
 
 const MARK_ID = 'missed_homework_checked';
 
+/** When the check last ran, and when counting began (its first run). */
+interface CheckMark {
+  id: string;
+  at: string;
+  countFrom: string;
+}
+
 /** The assignments the last email was about, so each run of three missed is emailed once. */
 interface MissedHomeworkRecord {
   id: string; // `missedhw_${studentId}`
@@ -29,9 +36,11 @@ function dueMoment(iso: string, timeZone: string): string {
  */
 export async function sendMissedHomeworkReminders(deps: Deps, settings: Settings): Promise<number> {
   const now = deps.now();
-  const mark = await deps.store.get<{ id: string; at: string }>(C.meta, MARK_ID);
-  await deps.store.put(C.meta, { id: MARK_ID, at: now.toISOString() });
-  // The first run starts the clock, so nobody is emailed about homework due before this existed.
+  const mark = await deps.store.get<CheckMark>(C.meta, MARK_ID);
+  // The first run starts the count: only homework due from then on counts as missed, so
+  // homework missed before this existed never leads to an email.
+  const countFrom = mark?.countFrom || now.toISOString();
+  await deps.store.put<CheckMark>(C.meta, { id: MARK_ID, at: now.toISOString(), countFrom });
   if (!mark || new Date(mark.at) >= now) return 0;
 
   const justDue = await deps.store.findRange<Homework>(C.homework, {}, { field: 'dueAt', from: mark.at, to: now.toISOString() });
@@ -52,7 +61,7 @@ export async function sendMissedHomeworkReminders(deps: Deps, settings: Settings
     const student = await deps.store.get<UserRecord>(C.users, studentId);
     const parentEmails = student?.parentEmails || [];
     if (!student?.active || student.role !== 'student' || !parentEmails.length) continue;
-    const missed = await missedStreak(deps, student, now);
+    const missed = await missedStreak(deps, student, now, countFrom);
     if (!missed) continue;
     const recordId = `missedhw_${student.id}`;
     const last = await deps.store.get<MissedHomeworkRecord>(C.locks, recordId);
@@ -64,8 +73,8 @@ export async function sendMissedHomeworkReminders(deps: Deps, settings: Settings
   return sent;
 }
 
-/** The student's last three past-due assignments, if none of them was handed in. */
-async function missedStreak(deps: Deps, student: UserRecord, now: Date): Promise<Array<{ homework: Homework; course: Course }> | null> {
+/** The student's last three past-due assignments (due since counting began), if none of them was handed in. */
+async function missedStreak(deps: Deps, student: UserRecord, now: Date, countFrom: string): Promise<Array<{ homework: Homework; course: Course }> | null> {
   const courses = await coursesFor(deps, student);
   // A few newest per class is enough: some of them may not be due yet.
   const lists = await Promise.all(
@@ -73,7 +82,7 @@ async function missedStreak(deps: Deps, student: UserRecord, now: Date): Promise
   );
   const pastDue = lists
     .flat()
-    .filter(({ homework }) => homework.dueAt && new Date(homework.dueAt) <= now && homework.assignedAt >= (student.createdAt || ''))
+    .filter(({ homework }) => homework.dueAt && homework.dueAt >= countFrom && new Date(homework.dueAt) <= now)
     .sort((a, b) => b.homework.dueAt!.localeCompare(a.homework.dueAt!))
     .slice(0, MISSED_HOMEWORK_STREAK);
   if (pastDue.length < MISSED_HOMEWORK_STREAK) return null;
