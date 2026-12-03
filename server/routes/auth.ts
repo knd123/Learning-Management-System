@@ -61,25 +61,50 @@ export function authRoutes(deps: Deps, upload: Upload): Router {
     });
   };
 
+  const accountForUsername = async (username: string, password: string): Promise<UserRecord | null> => {
+    const [user] = await deps.store.find<UserRecord>(C.users, { username });
+    // Only the account named by ADMIN_USERNAME signs in as the Abugida team.
+    const extraAdmin = user?.role === 'admin' && Boolean(deps.adminUsername) && user.username !== deps.adminUsername;
+    if (!user || !user.active || extraAdmin || !(await verifyPassword(password, user.passwordHash))) return null;
+    return user;
+  };
+
+  /**
+   * Signing in with an email address instead of the username. Several accounts can share one
+   * (a parent, and children who use the parent's email), so it is the account on the chosen tab
+   * whose password matches. The team account signs in with its username only.
+   */
+  const accountForEmail = async (email: string, password: string, tab: Role | undefined): Promise<UserRecord | null> => {
+    const found = await deps.store.find<UserRecord>(C.users, { email });
+    if (!tab || tab === 'student') found.push(...(await deps.store.find<UserRecord>(C.users, { role: 'student' }, { arrayContains: { field: 'parentEmails', value: email } })));
+    const candidates = [...new Map(found.filter((u) => u.active && u.role !== 'admin').map((u) => [u.id, u])).values()].slice(0, 8);
+    const matching: UserRecord[] = [];
+    for (const u of candidates) if (await verifyPassword(password, u.passwordHash)) matching.push(u);
+    const onTab = tab ? matching.filter((u) => u.role === tab) : matching;
+    if (onTab.length > 1) throw new HttpError(400, 'More than one account uses this email and password. Please sign in with your username instead.');
+    // No account on this tab: an account on another tab still gets the "choose the right tab" message.
+    return onTab[0] || matching[0] || null;
+  };
+
   router.post(
     '/login',
     h(async (req, res) => {
-      const username = normalizeUsername(str(req.body?.username, 'Username', { required: true, max: 100 }));
+      const username = normalizeUsername(str(req.body?.username, 'Username or email', { required: true, max: 200 }));
       const password = str(req.body?.password, 'Password', { required: true, max: 200 });
       const key = `${username}|${req.ip}`;
       const nowMs = deps.now().getTime();
       if (!limiter.check(key, nowMs)) throw new HttpError(429, 'Too many attempts. Please wait 15 minutes and try again.');
-      const [user] = await deps.store.find<UserRecord>(C.users, { username });
-      // Only the account named by ADMIN_USERNAME signs in as the Abugida team.
-      const extraAdmin = user?.role === 'admin' && Boolean(deps.adminUsername) && user.username !== deps.adminUsername;
-      if (!user || !user.active || extraAdmin || !(await verifyPassword(password, user.passwordHash))) {
+      const as = req.body?.as as Role | undefined;
+      const tab = as && (as === 'admin' || SELF_SERVICE_ROLES.includes(as)) ? as : undefined;
+      // A username can itself look like an email (the team account's does), so it is tried first.
+      const user = (await accountForUsername(username, password)) || (username.includes('@') ? await accountForEmail(username, password, tab) : null);
+      if (!user) {
         limiter.fail(key, nowMs);
-        throw new HttpError(401, 'That username and password do not match. Please check and try again.');
+        throw new HttpError(401, 'That username (or email) and password do not match. Please check and try again.');
       }
       limiter.reset(key);
       // Each tab signs in its own accounts; the team signs in only from "Abugida team? Sign in here" (as: 'admin').
-      const as = req.body?.as as Role | undefined;
-      if (as && (as === 'admin' || SELF_SERVICE_ROLES.includes(as)) && user.role !== as) throw wrongTab(user.role);
+      if (tab && user.role !== tab) throw wrongTab(user.role);
       const updated = (await deps.store.patch<UserRecord>(C.users, user.id, { lastLoginAt: deps.now().toISOString() }))!;
       setCookie(res, createToken(updated, deps.sessionSecret, deps.sessionDays, deps.now()));
       res.json({ user: toPublicUser(updated) });

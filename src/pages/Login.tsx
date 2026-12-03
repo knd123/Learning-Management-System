@@ -20,7 +20,7 @@ const MODES: Array<{ id: Exclude<Mode, 'team'>; label: string; icon: typeof User
 
 const COPY: Record<Mode, { subtitle: string; signup?: { to: string; title: string; text: string; cta: string; enabled: (c: PublicConfig) => boolean } }> = {
   student: {
-    subtitle: 'Sign in with your username to see your classes, homework and recordings.',
+    subtitle: 'Sign in with your username or email to see your classes, homework and recordings.',
     signup: { to: '/signup', title: 'New student?', text: "Create an account and tell us what you need — we'll pair you with a mentor.", cta: 'Create a student account', enabled: (c) => c.allowStudentSignup },
   },
   parent: {
@@ -187,7 +187,7 @@ export default function LoginPage() {
           <p className="mt-4 text-sm text-ink-soft">{copy.subtitle}</p>
           <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
             {error && <ErrorBox message={error} />}
-            <Field label="Username">
+            <Field label={mode === 'team' ? 'Username' : 'Username or email'}>
               {(id) => <Input id={id} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required className="h-12 text-base" />}
             </Field>
             <Field label="Password">
