@@ -13,6 +13,7 @@ export interface SessionView {
   status: ClassSession['status'];
   joinUrl: string;
   rescheduled: boolean;
+  topicTitle?: string;
   topicsCovered?: string;
   slides?: Attachment;
   homeworkId?: string;
@@ -523,6 +524,7 @@ export interface ClassReportDetail {
   timezone: string;
   /** When the class was first scheduled, if it was moved. */
   originalStartAt?: string;
+  topicTitle?: string;
   topicsCovered: string;
   notes?: string;
   date: string;

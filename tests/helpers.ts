@@ -294,10 +294,11 @@ export function mentorApplication(
  * A complete "the class took place" report: what was covered, the recording link, the slides file and
  * new homework with its worksheet. Pass `homework` to change the homework, or `false` to leave it out.
  */
-export function heldReport(opts: { date?: string; topics?: string; recordingUrl?: string; attendance?: Record<string, string>; homework?: Record<string, unknown> | false; slides?: boolean; worksheet?: boolean } = {}): FormData {
+export function heldReport(opts: { date?: string; title?: string; topics?: string; recordingUrl?: string; attendance?: Record<string, string>; homework?: Record<string, unknown> | false; slides?: boolean; worksheet?: boolean } = {}): FormData {
   const form = new FormData();
   form.set('date', opts.date ?? '2026-10-05');
   form.set('durationMinutes', '60');
+  form.set('topicTitle', opts.title ?? 'Fractions');
   form.set('topicsCovered', opts.topics ?? 'Fractions');
   if (opts.attendance) form.set('attendance', JSON.stringify(opts.attendance));
   if (opts.recordingUrl !== '') form.set('recordingUrl', opts.recordingUrl ?? 'https://drive.google.com/file/d/1ClassVideo2026/view');

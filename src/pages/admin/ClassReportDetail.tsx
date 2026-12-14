@@ -79,7 +79,8 @@ export default function AdminClassReport() {
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <Card>
             <SectionTitle>What was covered</SectionTitle>
-            <p className="whitespace-pre-wrap">{data.topicsCovered}</p>
+            {data.topicTitle && <p className="mb-1 font-semibold">{data.topicTitle}</p>}
+            {data.topicsCovered !== data.topicTitle && <p className="whitespace-pre-wrap">{data.topicsCovered}</p>}
             {data.notes && (
               <div className="mt-4 rounded-xl bg-sand-50 p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Notes for the Abugida team</p>

@@ -149,6 +149,7 @@ async function main() {
           submittedBy: c.mentorId,
           date: s.startAt.slice(0, 10),
           durationMinutes: Math.round((new Date(s.endAt).getTime() - new Date(s.startAt).getTime()) / 60_000),
+          topicTitle: topic,
           topicsCovered: topic,
           slides: { kind: 'link', url: 'https://docs.google.com/presentation/d/demo-slides/edit', name: `${topic} slides` },
           shareSlidesWithStudents: true,

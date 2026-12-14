@@ -85,7 +85,7 @@ export function StudentSessionRow({ session, showCourse = true, onChanged }: { s
           {showCourse && `${fmtShortDay(session.startAt)} · `}
           {fmtTimeRange(session.startAt, session.endAt)}
         </p>
-        {session.topicsCovered && <p className="mt-1 text-sm text-ink-soft">Covered: {session.topicsCovered}</p>}
+        {session.topicsCovered && <p className="mt-1 text-sm text-ink-soft">Covered: {session.topicTitle || session.topicsCovered}</p>}
         <RescheduleNote session={session} answerEndpoint={(id) => `/api/student/reschedule-requests/${encodeURIComponent(id)}`} onChanged={onChanged} />
       </div>
       <div className="flex flex-wrap items-center gap-2">

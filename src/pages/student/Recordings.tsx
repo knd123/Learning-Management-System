@@ -67,7 +67,7 @@ export default function StudentRecordings() {
                   <div>
                     <p className="font-semibold">{s.courseTitle}</p>
                     <p className="text-sm text-ink-soft">Class on {fmtDateTime(s.startAt)}</p>
-                    {s.topicsCovered && <p className="mt-1 text-sm text-ink-soft">{s.topicsCovered}</p>}
+                    {s.topicsCovered && <p className="mt-1 text-sm text-ink-soft">{s.topicTitle || s.topicsCovered}</p>}
                   </div>
                   <Badge tone="amber">Gone {fmtRelative(rec.availableUntil)}</Badge>
                 </div>

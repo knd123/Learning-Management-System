@@ -54,7 +54,7 @@ function RecentClassCard({ item, onOpenSlides }: { item: RecentClassView; onOpen
       {session.topicsCovered && (
         <p className="mt-3 line-clamp-2 text-sm text-ink-soft">
           <span className="font-medium text-ink">Covered: </span>
-          {session.topicsCovered}
+          {session.topicTitle || session.topicsCovered}
         </p>
       )}
 

@@ -41,7 +41,8 @@ export async function sendClassReport(deps: Deps, session: ClassSession, course:
       ['Class', `${course.title} with ${mentorName}`],
       ['Date', `${when} · ${report.durationMinutes} minutes`],
       ['Attendance', ATTENDED[report.attendance[studentId]]],
-      ['Covered', report.topicsCovered],
+      ['Topic', report.topicTitle],
+      ['Covered', report.topicsCovered !== report.topicTitle ? report.topicsCovered : undefined],
       ['Last homework', report.lastHomework?.status[studentId] && `${report.lastHomework.title}: ${LAST_HOMEWORK[report.lastHomework.status[studentId]]}`],
       ['Homework', homework ? `${homework.title}${homework.dueAt ? ` (due ${moment(homework.dueAt, tz)})` : ''}` : undefined],
       ['Homework practises', homework?.topic && homework.topic !== homework.title ? homework.topic : undefined],
@@ -79,14 +80,14 @@ export async function sendClassReport(deps: Deps, session: ClassSession, course:
     }
 
     const due = homework ? ` Homework: ${homework.title}${homework.dueAt ? `, due ${moment(homework.dueAt, tz)}` : ''}.` : '';
-    await notify(deps, student.id, `Class report: ${course.title}`, `Covered: ${report.topicsCovered}.${due}`, `/student/classes/${course.id}`);
+    await notify(deps, student.id, `Class report: ${course.title}`, `Covered: ${report.topicTitle || report.topicsCovered}.${due}`, `/student/classes/${course.id}`);
     // Homework the student hasn't handed in yet gets its own notice, straight to the hand-in page.
     if (homework && !(await deps.store.get<Submission>(C.submissions, `${homework.id}__${student.id}`))) {
       await notify(deps, student.id, 'Homework awaiting submission', `${homework.title} (${course.title})${homework.dueAt ? ` is due ${moment(homework.dueAt, tz)}` : ' is waiting for you'}. Do it on paper, then upload a photo of each page, or bring it done to your next class and show your mentor.`, `/student/homework/${homework.id}`);
     }
     const parents = await deps.store.find<UserRecord>(C.users, { role: 'parent' }, { arrayContains: { field: 'linkedStudentIds', value: student.id } });
     for (const parent of parents.filter((p) => p.active)) {
-      await notify(deps, parent.id, `${firstName(student.displayName)}'s class report: ${course.title}`, `Covered: ${report.topicsCovered}.${due}`, `/parent/students/${student.id}`);
+      await notify(deps, parent.id, `${firstName(student.displayName)}'s class report: ${course.title}`, `Covered: ${report.topicTitle || report.topicsCovered}.${due}`, `/parent/students/${student.id}`);
     }
   }
 }
@@ -170,6 +171,7 @@ export async function classReportDetail(deps: Deps, sessionId: string): Promise<
     gradeLevel: course.gradeLevel,
     timezone: course.timezone,
     originalStartAt: session.originalStartAt !== session.startAt ? session.originalStartAt : undefined,
+    topicTitle: report.topicTitle,
     topicsCovered: report.topicsCovered,
     notes: report.notes,
     date: report.date,

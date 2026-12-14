@@ -126,6 +126,7 @@ describe('a month in the life of a 1-on-1 class', () => {
     const form = new FormData();
     form.set('date', '2026-10-05');
     form.set('durationMinutes', '55');
+    form.set('topicTitle', 'Adding fractions');
     form.set('topicsCovered', 'Adding fractions with unlike denominators');
     form.set('attendance', JSON.stringify({}));
     form.set('slides', new Blob([Buffer.from('pptx-bytes')], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), 'Fractions week 1.pptx');
@@ -194,7 +195,7 @@ describe('a month in the life of a 1-on-1 class', () => {
     const result = await fetchTick(h);
     assert.equal(result.quizzesGenerated, 1);
     assert.equal(h.ai.quizInputs[0].homework[0].title, 'Fractions practice');
-    assert.deepEqual(h.ai.quizInputs[0].sessionTopics, ['Adding fractions with unlike denominators']);
+    assert.deepEqual(h.ai.quizInputs[0].sessionTopics, ['Adding fractions: Adding fractions with unlike denominators']);
 
     const quizzes = await student.get('/api/student/quizzes');
     assert.equal(quizzes.length, 1);

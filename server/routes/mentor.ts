@@ -32,7 +32,7 @@ import { committedHours } from '../services/matching.ts';
 import { applyProfile } from '../services/profiles.ts';
 import { studentProgress } from '../services/progress.ts';
 import { attemptIdFor, effectiveStatus, generateMonthlyQuiz } from '../services/quizzes.ts';
-import { classFileProblem } from '../../shared/classes.ts';
+import { classFileProblem, coveredText, topicTitleProblem } from '../../shared/classes.ts';
 import { cvProblem, MAX_CV_MB, MAX_PHOTO_MB, photoProblem } from '../../shared/profile.ts';
 import { sendClassReport, tellTeamAboutReport } from '../services/classReports.ts';
 import { reportNotHeld, restoreClass } from '../services/notHeld.ts';
@@ -521,6 +521,9 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
       const date = str(req.body?.date, 'Class date', { required: true });
       if (!isValidYmd(date)) throw badRequest('Class date must be a valid date.');
       const durationMinutes = num(req.body?.durationMinutes, 'Duration', { required: true, min: 5, max: 480 })!;
+      const topicTitle = str(req.body?.topicTitle, 'Topic title').replace(/\s+/g, ' ');
+      const titleProblem = topicTitleProblem(topicTitle, course.subject);
+      if (titleProblem) throw badRequest(titleProblem);
       const topicsCovered = str(req.body?.topicsCovered, 'Topics covered', { required: true, max: 2000 });
       const notes = str(req.body?.notes, 'Notes', { max: 4000 });
       const attendanceRaw = jsonField<Record<string, string>>(req.body?.attendance, {});
@@ -581,6 +584,7 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
         submittedBy: req.user!.id,
         date,
         durationMinutes,
+        topicTitle,
         topicsCovered,
         notes: notes || undefined,
         slides,
@@ -660,7 +664,7 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
         .filter((s) => s.report)
         .sort((a, b) => b.startAt.localeCompare(a.startAt))
         .slice(0, 4)
-        .map((s) => s.report!.topicsCovered);
+        .map((s) => coveredText(s.report!));
       const difficulty = ['easier', 'standard', 'challenging'].includes(req.body?.difficulty) ? req.body.difficulty : 'standard';
       try {
         const draft = await deps.ai.generateHomework({

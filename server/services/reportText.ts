@@ -2,7 +2,7 @@ import type { ReportMetrics, ReportNarrative } from '../../shared/types.ts';
 
 /** The parent report's wording, built only from the month's numbers and the mentors' own topics. */
 
-const MAX_TOPICS = 8;
+const MAX_TOPICS = 12;
 const MAX_TOPIC_LENGTH = 160;
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -11,7 +11,7 @@ const none = (n: number) => (n === 2 ? 'Neither of the 2' : `None of the ${n}`);
 const share = (n: number, of: number) => (of ? n / of : 0);
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max).replace(/\s+\S*$/, '')}…` : s);
 
-/** What was taught, one line each: mentors type lists, bullets and full sentences in the class report. */
+/** What was taught, one line each: the topic titles, or from older reports, where mentors typed lists, bullets and full sentences in the class report. */
 export function topicLines(topicsCovered: string[]): string[] {
   const lines = topicsCovered
     .flatMap((t) => t.split(/\r?\n/))
@@ -20,7 +20,7 @@ export function topicLines(topicsCovered: string[]): string[] {
   const seen = new Set<string>();
   return lines
     .filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
-    .slice(0, MAX_TOPICS)
+    .slice(-MAX_TOPICS)
     .map((t) => clip(t.charAt(0).toUpperCase() + t.slice(1), MAX_TOPIC_LENGTH));
 }
 
@@ -82,7 +82,7 @@ export function reportNarrative(m: ReportMetrics, name: string, monthLabel: stri
 
   // Something to talk about at home, from the latest topic short enough to read naturally.
   for (const c of m.courses) {
-    const topic = topicLines(c.topicsCovered).filter((t) => t.length <= 60 && !/^(covered|did|reviewed|revised)\b|\bwe\b/i.test(t)).at(-1);
+    const topic = topicLines(c.topicsCovered).filter((t) => t.length <= 80 && !/^(covered|did|reviewed|revised)\b|\bwe\b/i.test(t)).at(-1);
     if (!topic) continue;
     tips.push(`Ask ${name} to teach you something from ${c.subject}. A recent topic was “${topic}”.`);
     break;

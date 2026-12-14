@@ -23,6 +23,7 @@ export function sessionView(session: ClassSession, course: Course, now: Date, st
     ...(session.makeUpFor ? { makeUpFor: session.makeUpFor.startAt } : {}),
   };
   if (session.report) {
+    view.topicTitle = session.report.topicTitle;
     view.topicsCovered = session.report.topicsCovered;
     view.homeworkId = session.report.homeworkId;
     if (session.report.shareSlidesWithStudents && session.report.slides) view.slides = session.report.slides;

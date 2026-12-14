@@ -200,6 +200,8 @@ export interface SessionReport {
   submittedBy: string;
   date: string; // YYYY-MM-DD the class took place
   durationMinutes: number;
+  /** A short title for the topic covered, used in the monthly parent reports (older reports don't have one). */
+  topicTitle?: string;
   topicsCovered: string;
   notes?: string;
   slides?: Attachment;

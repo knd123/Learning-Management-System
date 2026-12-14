@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { ClassSession, Course, Homework, Quiz, QuizAttempt, QuizSession, Settings, StudentQuizView, TopicScore } from '../../shared/types.ts';
 import { addDaysYmd, addMonths, monthInZone, monthStartUtc, zonedTimeToUtc } from '../../shared/time.ts';
+import { coveredText } from '../../shared/classes.ts';
 import { C } from '../db/store.ts';
 import type { Deps } from '../deps.ts';
 import { badRequest } from '../http.ts';
@@ -22,7 +23,7 @@ export async function topicsInMonth(deps: Deps, courseId: string, month: string,
   return sessions
     .filter((s) => s.report && monthInZone(new Date(s.startAt), timeZone) === month)
     .sort((a, b) => a.startAt.localeCompare(b.startAt))
-    .map((s) => s.report!.topicsCovered)
+    .map((s) => coveredText(s.report!))
     .filter(Boolean);
 }
 

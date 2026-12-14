@@ -3,7 +3,7 @@ import { CalendarClock, CalendarX2, CheckCircle2, PlayCircle, Video, VideoOff } 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import type { MentorCourseDetail, MentorSessionDetail } from '../../../shared/api.ts';
-import { classFileProblem, defaultHomeworkDue, MAKEUP_DAYS_AFTER, MAKEUP_DAYS_BEFORE, MAX_CLASS_FILE_MB, NOT_HELD_REASONS, RESCHEDULE_MAX_PROPOSALS, RESCHEDULE_NOTICE_HOURS } from '../../../shared/classes.ts';
+import { classFileProblem, defaultHomeworkDue, MAKEUP_DAYS_AFTER, MAKEUP_DAYS_BEFORE, MAX_CLASS_FILE_MB, MAX_TOPIC_TITLE, NOT_HELD_REASONS, RESCHEDULE_MAX_PROPOSALS, RESCHEDULE_NOTICE_HOURS, topicTitleProblem } from '../../../shared/classes.ts';
 import type { AttendanceMark, ClassNotHeld, NotHeldReason } from '../../../shared/types.ts';
 import { AttachmentLink } from '../../components/Attachments.tsx';
 import { emptyHomework, HomeworkFields, homeworkPayload, homeworkProblem, type HomeworkDraft } from '../../components/HomeworkFields.tsx';
@@ -113,6 +113,7 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
   const [editing, setEditing] = useState(!report);
   const [date, setDate] = useState(report?.date || localYmd(session.startAt));
   const [duration, setDuration] = useState(String(report?.durationMinutes || scheduledMinutes));
+  const [topicTitle, setTopicTitle] = useState(report?.topicTitle || '');
   const [topics, setTopics] = useState(report?.topicsCovered || '');
   const [notes, setNotes] = useState(report?.notes || '');
   const [attendance, setAttendance] = useState<Record<string, AttendanceMark>>(() => Object.fromEntries(students.map((s) => [s.id, report?.attendance[s.id] || 'present'])));
@@ -149,6 +150,7 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
     const files = [...(slidesFile ? [slidesFile] : []), ...(hwMode === 'new' ? hw.files : [])];
     const unanswered = (!report || report.lastHomework) && toAsk.find((s) => lastDone[s.id] === undefined);
     const problem =
+      topicTitleProblem(topicTitle, course.subject) ||
       (unanswered && `Was the last homework done? Choose an answer for ${unanswered.displayName}.`) ||
       (!slidesFile && !report?.slides && 'Attach the PowerPoint slides for this class.') ||
       (slidesFile && classFileProblem(slidesFile, 'slides')) ||
@@ -161,6 +163,7 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
       const form = new FormData();
       form.set('date', date);
       form.set('durationMinutes', duration);
+      form.set('topicTitle', topicTitle);
       form.set('topicsCovered', topics);
       form.set('notes', notes);
       form.set('attendance', JSON.stringify(attendance));
@@ -205,6 +208,12 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
           <dd>{new Date(`${report.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</dd>
           <dt className="text-ink-muted">Duration</dt>
           <dd>{report.durationMinutes} minutes</dd>
+          {report.topicTitle && (
+            <>
+              <dt className="text-ink-muted">Topic title</dt>
+              <dd className="font-medium">{report.topicTitle}</dd>
+            </>
+          )}
           <dt className="text-ink-muted">Topics covered</dt>
           <dd className="whitespace-pre-wrap">{report.topicsCovered}</dd>
           {report.notes && (
@@ -305,8 +314,11 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
           <Field label="Date of class">{(fid) => <Input id={fid} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
           <Field label="Duration (minutes)">{(fid) => <Input id={fid} type="number" min={5} max={480} required value={duration} onChange={(e) => setDuration(e.target.value)} />}</Field>
         </div>
-        <Field label="What did you cover?" hint="Used for progress tracking and monthly quizzes.">
-          {(fid) => <Textarea id={fid} rows={3} required value={topics} onChange={(e) => setTopics(e.target.value)} placeholder="e.g. Adding fractions with unlike denominators; word problems" />}
+        <Field label="Title of the topic covered" hint="Name the topic, not just the subject. Parents see this title in the monthly report, so please check the spelling.">
+          {(fid) => <Input id={fid} required maxLength={MAX_TOPIC_TITLE} value={topicTitle} onChange={(e) => setTopicTitle(e.target.value)} placeholder="e.g. Adding fractions with unlike denominators" />}
+        </Field>
+        <Field label="What did you cover?" hint="The details: what you explained and practised. Used for the class report and monthly quizzes.">
+          {(fid) => <Textarea id={fid} rows={3} required value={topics} onChange={(e) => setTopics(e.target.value)} placeholder="e.g. Finding common denominators, then adding and simplifying; three word problems" />}
         </Field>
         <RecordingField data={data} value={recordingUrl} onChange={setRecordingUrl} noVideo={noVideo} onNoVideo={setNoVideo} note={noVideoNote} onNote={setNoVideoNote} />
         <div className="flex flex-col gap-2 rounded-2xl border border-sand-200 p-4">
@@ -344,7 +356,7 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
               </button>
             ))}
           </div>
-          {hwMode === 'new' && <HomeworkFields courseId={course.id} value={hw} onChange={setHw} aiEnabled={data.aiEnabled} classTopics={topics} worksheetRequired allowLinks={false} dueHint={hw.dueAt === suggestedDue ? 'In your local time: 24 hours after you send this report. Change it if you need to.' : undefined} />}
+          {hwMode === 'new' && <HomeworkFields courseId={course.id} value={hw} onChange={setHw} aiEnabled={data.aiEnabled} classTopics={[topicTitle, topics].filter(Boolean).join(': ')} worksheetRequired allowLinks={false} dueHint={hw.dueAt === suggestedDue ? 'In your local time: 24 hours after you send this report. Change it if you need to.' : undefined} />}
           {hwMode === 'existing' && (
             <Field label="Homework">
               {(fid) => (

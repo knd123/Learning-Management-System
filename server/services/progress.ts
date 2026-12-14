@@ -83,7 +83,7 @@ export async function studentMonthMetrics(deps: Deps, student: UserRecord, month
   const courses: ReportMetrics['courses'] = [];
 
   for (const { course, sessions, homework, submissions, attempts } of data) {
-    const monthSessions = sessions.filter((s) => s.status !== 'cancelled' && inMonth(s.startAt) && new Date(s.endAt) <= now);
+    const monthSessions = sessions.filter((s) => s.status !== 'cancelled' && inMonth(s.startAt) && new Date(s.endAt) <= now).sort((a, b) => a.startAt.localeCompare(b.startAt));
     let courseActivity = false;
     const course_ = { scheduled: 0, attended: 0, assigned: 0, submitted: 0 };
     const engagement = emptyEngagement();
@@ -137,7 +137,7 @@ export async function studentMonthMetrics(deps: Deps, student: UserRecord, month
       mentorName: mentors.get(course.mentorId)?.displayName || 'Mentor',
       quizScore: attempt ? attempt.score : null,
       topicBreakdown: attempt?.topicBreakdown || {},
-      topicsCovered: monthSessions.map((s) => s.report?.topicsCovered || '').filter(Boolean).slice(0, 8),
+      topicsCovered: monthSessions.map((s) => s.report?.topicTitle || s.report?.topicsCovered || '').filter(Boolean).slice(-12),
       classesScheduled: course_.scheduled,
       classesAttended: course_.attended,
       homeworkAssigned: course_.assigned,

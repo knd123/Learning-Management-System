@@ -20,6 +20,24 @@ export function defaultHomeworkDue(sentAt: number): Date {
   return new Date(Math.ceil((sentAt + HOMEWORK_DUE_HOURS * hour) / hour) * hour);
 }
 
+/** Longest topic title in a class report: it is one line in the monthly parent report. */
+export const MAX_TOPIC_TITLE = 80;
+
+/** Why a class report's topic title won't do, or undefined. It must name the topic, not just the subject. */
+export function topicTitleProblem(title: string, subject: string): string | undefined {
+  const t = title.trim();
+  if (!t) return 'Add the title of the topic covered. If you don’t see that box, refresh the page.';
+  if (t.length > MAX_TOPIC_TITLE) return `Keep the topic title to ${MAX_TOPIC_TITLE} characters. The details go in “What did you cover?”`;
+  const general = [...subject.split('/'), subject, 'class', 'lesson', 'review', 'revision', 'homework', 'exercises'].map((s) => s.trim().toLowerCase());
+  if (t.replace(/[^\p{L}]/gu, '').length < 3 || general.includes(t.toLowerCase())) return 'Name the topic itself in the title, for example “Adding fractions with unlike denominators”.';
+  return undefined;
+}
+
+/** What a class covered, title and details together, for the AI that writes homework and quizzes. */
+export function coveredText(report: { topicTitle?: string; topicsCovered: string }): string {
+  return report.topicTitle && report.topicTitle !== report.topicsCovered ? `${report.topicTitle}: ${report.topicsCovered}` : report.topicsCovered;
+}
+
 /**
  * Homework can be handed in online by its due date, or brought done to the next class. Classes are
  * weekly or more often, so it only counts as past due (or missed) a week after the due date.

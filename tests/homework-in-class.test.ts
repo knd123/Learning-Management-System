@@ -104,15 +104,27 @@ describe('homework can be handed in online or brought done to class', () => {
     assert.equal((await mine())['Homework of Oct 19'].submission, undefined);
   });
 
+  it('needs a title that names the topic, for the monthly report', async () => {
+    at('2026-10-26T21:30:00Z');
+    for (const title of ['', 'Math', 'review', '12', 'x'.repeat(81)]) {
+      const form = heldReport({ date: '2026-10-26', title });
+      const res = await sara.form(`/api/mentor/sessions/${session('26')}/report`, form, 400);
+      assert.match(res.error, /topic/i, title);
+    }
+    assert.equal((await detail('26')).session.report, undefined);
+  });
+
   it('counts in the monthly report, on time, and leaves out homework still open', async () => {
     at('2026-10-26T21:30:00Z');
-    await report('26', { homeworkId: (await detail('26')).lastHomework!.id, done: { [nahom.id]: false } });
+    await report('26', { homeworkId: (await detail('26')).lastHomework!.id, done: { [nahom.id]: false } }, { title: 'Adding unlike  fractions', topics: 'We did five problems together' });
     at('2026-11-01T12:00:00Z');
     await admin.post('/api/admin/reports/generate', { month: '2026-10' });
     const { report: r, email } = await admin.get<ReportDetail>(`/api/admin/reports/${nahom.id}__2026-10`);
     assert.deepEqual([r.metrics.homeworkAssigned, r.metrics.homeworkSubmitted, r.metrics.homeworkOnTime], [3, 2, 2], 'Oct 26 homework can still be brought to class');
     assert.match(email.html, /What was taught/);
-    assert.match(email.html, /Fractions/);
+    assert.deepEqual(r.metrics.courses[0].topicsCovered, ['Fractions', 'Fractions', 'Fractions', 'Adding unlike fractions'], 'titles, oldest first');
+    assert.match(email.html, /Adding unlike fractions/);
+    assert.doesNotMatch(email.html, /We did five problems/);
   });
 });
 

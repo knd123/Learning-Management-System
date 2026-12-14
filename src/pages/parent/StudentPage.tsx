@@ -239,7 +239,7 @@ function ParentSessionRow({ session, studentId, studentName, onChanged }: { sess
         <p className="mt-0.5 text-sm text-ink-soft">
           {fmtShortDay(session.startAt)} · {fmtTimeRange(session.startAt, session.endAt)}
         </p>
-        {session.topicsCovered && <p className="mt-1 text-sm text-ink-soft">Covered: {session.topicsCovered}</p>}
+        {session.topicsCovered && <p className="mt-1 text-sm text-ink-soft">Covered: {session.topicTitle || session.topicsCovered}</p>}
         <RescheduleNote session={session} answerEndpoint={(id) => `/api/parent/students/${encodeURIComponent(studentId)}/reschedule-requests/${encodeURIComponent(id)}`} onChanged={onChanged} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
