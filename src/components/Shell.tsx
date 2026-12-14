@@ -52,6 +52,7 @@ const NAV: Record<Role, NavItem[]> = {
   mentor: [
     { to: '/mentor', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/mentor/schedule', label: 'Schedule', icon: CalendarDays },
+    { to: '/mentor/reports', label: 'Monthly reports', icon: BarChart3 },
     { to: '/mentor/profile', label: 'Availability & subjects', icon: UserRound },
     { to: '/mentor/agreement', label: 'Agreement', icon: FileSignature },
   ],

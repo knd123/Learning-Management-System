@@ -1,3 +1,4 @@
+import { homeworkOnTime } from '../../shared/classes.ts';
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { AdminCourseRow, AdminOverview, AgreementDetail, ApprovalCounts, CurriculumRow, HomeworkDataRow, MatchRequestRow, MentorCandidate, MentorDirectoryRow, ParentRequestRow, ReportDetail, ReportRow, RewardRow } from '../../shared/api.ts';
@@ -19,7 +20,7 @@ import { committedHours } from '../services/matching.ts';
 import { classReportDetail, classReportRows, setReportReviewed } from '../services/classReports.ts';
 import { approveMatchItem, classMentorChanged, closeMatchRequest, createMatchRequest, declineMatchItem, editApprovedMatchItem, isPairableMentor, loadRequest, openTeamRequest, planSuggestions, requestDetail, type ApproveInput } from '../services/pairing.ts';
 import { applyProfile, parseEmail, parseSubjects, parseTimezone } from '../services/profiles.ts';
-import { generateParentReport, renderReportEmail, sendParentReport } from '../services/reports.ts';
+import { askMentorsToReview, generateParentReport, mentorReviewStatus, renderReportEmail, sendParentReport } from '../services/reports.ts';
 import { sendAccountSetupLink, sendPasswordLink } from '../services/passwordReset.ts';
 import { recordingState } from '../services/recordings.ts';
 import { findClashes, joinUrl, resyncFutureSessions, sessionsBetween } from '../services/schedule.ts';
@@ -392,7 +393,7 @@ export function adminRoutes(deps: Deps): Router {
       const reports = await deps.store.find<ParentReport>(C.reports, { month });
       const people = await usersById(deps, reports.map((r) => r.studentId));
       const rows: ReportRow[] = reports
-        .map((report) => ({ report, studentName: people.get(report.studentId)?.displayName || 'Former student', grade: people.get(report.studentId)?.grade }))
+        .map((report) => ({ report, studentName: people.get(report.studentId)?.displayName || 'Former student', grade: people.get(report.studentId)?.grade, mentorReviews: mentorReviewStatus(report) }))
         .sort((a, b) => a.studentName.localeCompare(b.studentName));
       res.json(rows);
     }),
@@ -416,6 +417,7 @@ export function adminRoutes(deps: Deps): Router {
         if (report.status === 'skipped') skipped++;
         else generated++;
       }
+      await askMentorsToReview(deps, month, settings);
       res.json({ generated, skipped });
     }),
   );
@@ -428,7 +430,7 @@ export function adminRoutes(deps: Deps): Router {
       const student = await deps.store.get<UserRecord>(C.users, report.studentId);
       if (!student) throw notFound('Student');
       const email = renderReportEmail(report, student, await getSettings(deps.store));
-      const detail: ReportDetail = { report, student: toAdminUser(student), email: { subject: email.subject, html: email.html } };
+      const detail: ReportDetail = { report, student: toAdminUser(student), email: { subject: email.subject, html: email.html }, mentorReviews: mentorReviewStatus(report) };
       res.json(detail);
     }),
   );
@@ -902,7 +904,7 @@ export function adminRoutes(deps: Deps): Router {
             dueAt: hw.dueAt,
             students: course?.studentIds.length || 0,
             handedIn: handedIn.length,
-            handedInOnTime: handedIn.filter((s) => !hw.dueAt || s.submittedAt <= hw.dueAt).length,
+            handedInOnTime: handedIn.filter((s) => homeworkOnTime(hw, s)).length,
             averageScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
           };
         });

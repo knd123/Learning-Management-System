@@ -6,7 +6,7 @@ import type { HomeworkView, RecentClassView } from '../../shared/api.ts';
 import type { Attachment } from '../../shared/types.ts';
 import { fmtDateTime, fmtRelative, fmtShortDay } from '../lib/format.ts';
 import { FilePreview } from './FilePreview.tsx';
-import { HomeworkStatusBadge } from './Homework.tsx';
+import { handedInText, homeworkDueText, HomeworkStatusBadge } from './Homework.tsx';
 import { Button, ButtonLink, Modal, SectionTitle } from './ui.tsx';
 
 /**
@@ -144,7 +144,7 @@ function HomeworkRow({ homework }: { homework?: HomeworkView }) {
     submitted: { label: 'View', variant: 'secondary' as const, tone: 'blue' as const },
     reviewed: { label: 'See feedback', variant: 'secondary' as const, tone: 'green' as const },
   }[homework.status];
-  const due = homework.dueAt && (homework.status === 'todo' || homework.status === 'late') ? `Due ${fmtDateTime(homework.dueAt)} (${fmtRelative(homework.dueAt)})` : undefined;
+  const due = homework.status === 'todo' || homework.status === 'late' ? homeworkDueText(homework) : undefined;
   return (
     <Row
       icon={homework.status === 'reviewed' ? <CheckCircle2 className="size-5" aria-hidden /> : <ClipboardList className="size-5" aria-hidden />}
@@ -152,8 +152,8 @@ function HomeworkRow({ homework }: { homework?: HomeworkView }) {
       title={homework.title}
       detail={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <HomeworkStatusBadge status={homework.status} />
-          <span>{due ?? (typeof homework.submission?.score === 'number' ? `Grade: ${homework.submission.score}%` : homework.submission?.submittedAt ? `Handed in ${fmtDateTime(homework.submission.submittedAt)}` : '')}</span>
+          <HomeworkStatusBadge status={homework.status} submission={homework.submission} />
+          <span>{due ?? (typeof homework.submission?.score === 'number' ? `Grade: ${homework.submission.score}%` : homework.submission ? handedInText(homework.submission) : '')}</span>
         </span>
       }
       action={

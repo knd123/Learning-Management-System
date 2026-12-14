@@ -7,6 +7,7 @@ import type {
   MentorCourseDetail,
   MentorOverview,
   MentorProfile,
+  MentorReportItem,
   MentorSessionDetail,
   MentorSessionView,
   PendingClassReport,
@@ -14,8 +15,8 @@ import type {
   QuizWithStats,
   ReviewItem,
 } from '../../shared/api.ts';
-import type { AttendanceMark, Attachment, ClassFeedback, ClassSession, Course, Homework, HomeworkAiDraft, HomeworkDifficulty, Quiz, QuizAttempt, QuizQuestion, QuizSession, SessionReport, Settings, Submission } from '../../shared/types.ts';
-import { isValidYmd, monthInZone, ONE_DAY } from '../../shared/time.ts';
+import type { AttendanceMark, Attachment, ClassFeedback, ClassSession, Course, Homework, HomeworkAiDraft, HomeworkDifficulty, Quiz, QuizAttempt, QuizQuestion, QuizSession, SessionReport, Settings, Submission, ParentReport, MentorReportReview } from '../../shared/types.ts';
+import { addMonths, isValidYmd, monthInZone, ONE_DAY } from '../../shared/time.ts';
 import { requireRole, toPublicUser, type UserRecord } from '../auth.ts';
 import { C } from '../db/store.ts';
 import type { Deps } from '../deps.ts';
@@ -40,6 +41,7 @@ import { answerProposal, pendingForMentor, pendingForSession, proposeNewTime, re
 import { attachRecording, recordingLink } from '../services/recordings.ts';
 import { ensureSessions } from '../services/schedule.ts';
 import { getSettings } from '../services/settings.ts';
+import { alreadyDone, clearDoneInClass, lastHomeworkBefore, markDoneInClass, saveLastHomework } from '../services/homeworkDone.ts';
 import { mentorSessionView, rosterStudent } from '../services/views.ts';
 import type { Upload } from './upload.ts';
 
@@ -228,6 +230,8 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
       const courseById = new Map(courses.map((c) => [c.id, c]));
       const toReview: ReviewItem[] = submissionLists
         .flat()
+        // Homework the mentor already saw in class needs no review, unless the student added files since.
+        .filter((s) => !(s.inClass && !s.attachments.length && !s.text))
         .filter((s) => typeof s.score !== 'number' && !s.feedback && homeworkById.has(s.homeworkId))
         .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
         .map((s) => ({
@@ -356,7 +360,9 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
       const homeworkId = session.report?.homeworkId;
       const [rescheduleRequest, reschedule] = await Promise.all([pendingForSession(deps, session, course), rescheduleSummaryFor(deps, session.id)]);
       const view = withFeedback([mentorSessionView(session, course, deps.now(), people, settings.recordingAccessDays)], await feedbackFor(course.id), people)[0];
+      const lastHomework = session.status !== 'cancelled' && new Date(session.startAt) <= deps.now() ? await lastHomeworkBefore(deps, session) : undefined;
       const detail: MentorSessionDetail = {
+        lastHomework: lastHomework && { id: lastHomework.id, title: lastHomework.title, alreadyDone: await alreadyDone(deps, lastHomework, session, course.studentIds) },
         rescheduleRequest,
         session: reschedule ? { ...view, reschedule } : view,
         course,
@@ -560,6 +566,11 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
         throw badRequest('Assign homework for this class: new homework with its worksheet, or homework already assigned.');
       }
 
+      // "Was the last homework done?": students may bring it to class instead of handing it in online.
+      const lastInput = jsonField<{ homeworkId?: string; done?: Record<string, unknown> } | null>(req.body?.lastHomework, null);
+      const lastHomework = lastInput?.homeworkId ? await deps.store.get<Homework>(C.homework, String(lastInput.homeworkId)) : null;
+      if (lastInput?.homeworkId && (!lastHomework || lastHomework.courseId !== course.id || lastHomework.sessionId === session.id)) throw badRequest('The last homework belongs to another class.');
+
       const slides: Attachment = files.slides?.[0] ? await saveUpload(deps, files.slides[0], { uploadedBy: req.user!.id, purpose: 'slides', courseId: course.id, relatedId: session.id }) : session.report!.slides!;
       if (newHomework) homework = await createHomework(req, course, newHomework, files.homeworkFiles || []);
       const homeworkId = homework!.id;
@@ -577,6 +588,9 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
         shareSlidesWithStudents: true,
         homeworkId,
         attendance,
+        lastHomework: lastHomework
+          ? await saveLastHomework(deps, session, course, lastHomework, lastInput?.done || {}, (id) => attendance[id] !== 'absent', req.user!.id)
+          : session.report?.lastHomework,
         familySentAt: session.report?.familySentAt,
       };
       let updated = (await deps.store.patch<ClassSession>(C.sessions, session.id, { report, updatedAt: deps.now().toISOString() }))!;
@@ -688,6 +702,21 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
           .map((id) => ({ id, displayName: people.get(id)?.displayName || 'Student' })),
       };
       res.json(review);
+    }),
+  );
+
+  // The student brought it done to class: counts as handed in. `done: false` takes the mark back.
+  router.post(
+    '/homework/:id/in-class',
+    h(async (req, res) => {
+      const { homework, course } = await homeworkForTeacher(deps, req.user!, req.params.id);
+      const studentId = str(req.body?.studentId, 'Student', { required: true, max: 100 });
+      if (!course.studentIds.includes(studentId)) throw notFound('Student');
+      if (req.body?.done === false) {
+        const submission = await deps.store.get<Submission>(C.submissions, `${homework.id}__${studentId}`);
+        if (submission) await clearDoneInClass(deps, submission);
+      } else await markDoneInClass(deps, homework, studentId, req.user!.id);
+      res.json({ ok: true });
     }),
   );
 
@@ -860,6 +889,54 @@ export function mentorRoutes(deps: Deps, upload: Upload): Router {
       const shared = courses.filter((c) => c.studentIds.includes(student.id));
       if (!shared.length) throw forbidden('This student is not in any of your classes.');
       res.json(await studentProgress(deps, student, req.user!.role === 'admin' ? undefined : new Set(shared.map((c) => c.id))));
+    }),
+  );
+
+  // --- Monthly parent reports: each mentor reviews their students' drafts -------------------
+
+  router.get(
+    '/reports',
+    h(async (req, res) => {
+      const settings = await getSettings(deps.store);
+      const asked = typeof req.query.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : null;
+      const month = asked || addMonths(monthInZone(deps.now(), settings.timezone), -1);
+      const courses = (await coursesFor(deps, req.user!)).filter((c) => req.user!.role === 'admin' || c.mentorId === req.user!.id);
+      const reports = new Map<string, ParentReport | null>();
+      const items: MentorReportItem[] = [];
+      for (const course of courses) {
+        for (const studentId of course.studentIds) {
+          const id = `${studentId}__${month}`;
+          if (!reports.has(id)) reports.set(id, await deps.store.get<ParentReport>(C.reports, id));
+          const report = reports.get(id);
+          const mine = report && report.status !== 'skipped' ? report.metrics.courses.find((c) => c.courseId === course.id) : undefined;
+          if (!report || !mine) continue;
+          items.push({ reportId: report.id, month, status: report.status, studentId, studentName: '', courseId: course.id, courseTitle: course.title, course: mine, narrative: report.narrative, review: report.mentorReviews?.[course.id] });
+        }
+      }
+      const people = await usersById(deps, items.map((i) => i.studentId));
+      for (const item of items) {
+        item.studentName = people.get(item.studentId)?.displayName || 'Former student';
+        item.grade = people.get(item.studentId)?.grade;
+      }
+      items.sort((a, b) => Number(Boolean(a.review)) - Number(Boolean(b.review)) || a.studentName.localeCompare(b.studentName));
+      res.json({ month, items });
+    }),
+  );
+
+  router.post(
+    '/reports/:id/review',
+    h(async (req, res) => {
+      const report = await deps.store.get<ParentReport>(C.reports, req.params.id);
+      if (!report) throw notFound('Report');
+      const courseId = str(req.body?.courseId, 'Class', { required: true, max: 100 });
+      const course = await deps.store.get<Course>(C.courses, courseId);
+      if (!course || !course.studentIds.includes(report.studentId) || !report.metrics.courses.some((c) => c.courseId === courseId)) throw notFound('Report');
+      if (req.user!.role !== 'admin' && course.mentorId !== req.user!.id) throw forbidden();
+      if (report.status === 'sent') throw badRequest('This report has already been sent to the family, so it can no longer be changed.');
+      const note = str(req.body?.note, 'Note', { max: 1000 }).trim();
+      const review: MentorReportReview = { mentorId: req.user!.id, ...(note ? { note } : {}), reviewedAt: deps.now().toISOString() };
+      const updated = await deps.store.patch<ParentReport>(C.reports, report.id, { mentorReviews: { ...(report.mentorReviews || {}), [courseId]: review }, updatedAt: deps.now().toISOString() });
+      res.json(updated?.mentorReviews?.[courseId]);
     }),
   );
 

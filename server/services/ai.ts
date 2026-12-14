@@ -1,3 +1,4 @@
+import { reportNarrative } from './reportText.ts';
 import { GoogleGenAI, ThinkingLevel, Type, type BatchJob, type CreateBatchJobParameters, type GenerateContentParameters, type GenerateContentResponse, type GetBatchJobParameters, type InlinedRequest, type Schema } from '@google/genai';
 import { aiCostUsd } from './aiPrices.ts';
 import type { QuizQuestion, ReportMetrics, ReportNarrative } from '../../shared/types.ts';
@@ -133,42 +134,7 @@ export function validateQuestions(raw: unknown, expected: number): GeneratedQues
 
 /** Deterministic parent-report text built only from the numbers; used without AI or if AI fails. */
 export function templateNarrative(input: ReportGenInput): ReportNarrative {
-  const { metrics: m, studentFirstName: name } = input;
-  const strengths: string[] = [];
-  const focus: string[] = [];
-  const topics: Array<{ topic: string; pct: number }> = [];
-  for (const c of m.courses) {
-    for (const [topic, s] of Object.entries(c.topicBreakdown)) {
-      if (s.total) topics.push({ topic: `${topic} (${c.subject})`, pct: Math.round((100 * s.correct) / s.total) });
-    }
-  }
-  topics.sort((a, b) => b.pct - a.pct);
-  for (const t of topics.filter((t) => t.pct >= 80).slice(0, 3)) strengths.push(`Strong understanding of ${t.topic} — ${t.pct}% correct on the monthly quiz.`);
-  for (const t of topics.filter((t) => t.pct < 60).slice(-3).reverse()) focus.push(`${t.topic} needs more practice (${t.pct}% correct).`);
-  if (m.attendanceRate !== null && m.attendanceRate >= 0.9) strengths.push(`Excellent attendance: ${m.classesAttended} of ${m.classesScheduled} classes attended.`);
-  if (m.attendanceRate !== null && m.attendanceRate < 0.75) focus.push(`Attendance was ${m.classesAttended} of ${m.classesScheduled} classes — regular attendance will help progress.`);
-  if (m.homeworkAssigned && m.homeworkSubmitted === m.homeworkAssigned) strengths.push(`Completed all ${m.homeworkAssigned} homework assignments.`);
-  else if (m.homeworkAssigned && m.homeworkSubmitted / m.homeworkAssigned < 0.7) focus.push(`Submitted ${m.homeworkSubmitted} of ${m.homeworkAssigned} homework assignments.`);
-  if (!strengths.length) strengths.push(`${name} has been taking part in classes this month.`);
-  if (!focus.length) focus.push('Keep up the steady effort and review class recordings before quizzes.');
-
-  const quizScores = m.courses.filter((c) => c.quizScore !== null).map((c) => `${c.subject}: ${c.quizScore}%`);
-  const summary = [
-    `Here is ${name}'s progress for ${input.monthLabel}.`,
-    m.classesScheduled ? `${name} attended ${m.classesAttended} of ${m.classesScheduled} scheduled classes` : `${name} had no scheduled classes this month`,
-    m.homeworkAssigned ? `and submitted ${m.homeworkSubmitted} of ${m.homeworkAssigned} homework assignments.` : 'and had no homework assigned.',
-    quizScores.length ? `Monthly quiz results — ${quizScores.join(', ')}.` : 'No monthly quiz was completed this month.',
-  ].join(' ');
-  return {
-    summary,
-    strengths: strengths.slice(0, 3),
-    focusAreas: focus.slice(0, 3),
-    recommendations: [
-      'Set aside a regular, quiet time each week for homework.',
-      'Ask your child to explain one thing they learned in class this week.',
-      'Encourage rewatching class recordings in the app during the week after each class — they are great for revision.',
-    ],
-  };
+  return reportNarrative(input.metrics, input.studentFirstName, input.monthLabel);
 }
 
 const questionSchema: Schema = {
@@ -401,10 +367,10 @@ DATA:
 ${JSON.stringify(input.metrics, null, 2)}
 
 Guidelines:
-- "summary": 3-5 warm, specific sentences for parents, mentioning attendance, homework and quiz results with the actual numbers.
+- "summary": 3-5 warm, specific sentences for parents, mentioning attendance, homework and quiz results with the actual numbers, and (when "engagement" has any available) how many class recordings, slides and worksheets the student opened.
 - "strengths": 2-3 bullet points grounded in the data (e.g. topics scored >= 80%).
-- "focusAreas": 1-3 bullet points on topics or habits that need work (e.g. topics < 60%, missed homework).
-- "recommendations": 2-3 practical things parents can do at home this month.
+- "focusAreas": 1-3 bullet points on topics or habits that need work (e.g. topics < 60%, missed or late homework, low homework grades). Name the real concern with its number; never write only general encouragement.
+- "recommendations": 2-3 practical things parents can do at home this month, chosen for this student's own results and topics. Homework can be handed in online or brought done to the next class.
 - Address the parents, refer to the student by first name, keep it encouraging and professional.`;
     const out = await this.json<ReportNarrative>(prompt, narrativeSchema, `You write clear, kind and accurate progress reports for ${input.organizationName}, a K-12 tutoring company.`, WRITING);
     if (!out.summary) throw new Error('The AI response was incomplete.');

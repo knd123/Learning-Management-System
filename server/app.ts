@@ -14,6 +14,7 @@ import { studentRoutes } from './routes/student.ts';
 import { createUpload } from './routes/upload.ts';
 import { clientAgreementRoutes } from './routes/clientAgreement.ts';
 import { canDownload, contentDisposition, type StoredFile } from './services/files.ts';
+import { markOpened } from './services/engagement.ts';
 import { checkNotifications, markRead, notificationsFor } from './services/notifications.ts';
 import { runScheduledJobs } from './services/jobs.ts';
 
@@ -95,6 +96,9 @@ export function createApp(deps: Deps) {
     h(async (req, res) => {
       const file = await deps.store.get<StoredFile>(C.files, req.params.id);
       if (!file || !(await canDownload(deps, req.user!, file))) throw notFound('File');
+      if (req.user!.role === 'student' && (file.purpose === 'slides' || file.purpose === 'homework')) {
+        await markOpened(deps, file.purpose === 'slides' ? 'slides' : 'worksheet', req.user!.id, file.id, file.courseId);
+      }
       res.setHeader('Content-Type', file.mime);
       res.setHeader('Content-Disposition', contentDisposition(file));
       res.setHeader('Cache-Control', 'private, max-age=300');

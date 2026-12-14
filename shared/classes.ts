@@ -20,6 +20,22 @@ export function defaultHomeworkDue(sentAt: number): Date {
   return new Date(Math.ceil((sentAt + HOMEWORK_DUE_HOURS * hour) / hour) * hour);
 }
 
+/**
+ * Homework can be handed in online by its due date, or brought done to the next class. Classes are
+ * weekly or more often, so it only counts as past due (or missed) a week after the due date.
+ */
+export const HOMEWORK_BRING_DAYS = 7;
+
+export function homeworkPastDue(homework: { dueAt?: string }, now: Date): boolean {
+  return Boolean(homework.dueAt) && now.getTime() > new Date(homework.dueAt!).getTime() + HOMEWORK_BRING_DAYS * 86_400_000;
+}
+
+/** On time: handed in online by the due date, or shown to the mentor at the next class. */
+export function homeworkOnTime(homework: { dueAt?: string }, submission: { submittedAt: string; inClass?: { sessionId?: string } }): boolean {
+  if (!homework.dueAt || submission.submittedAt <= homework.dueAt || submission.inClass?.sessionId) return true;
+  return Boolean(submission.inClass) && !homeworkPastDue(homework, new Date(submission.submittedAt));
+}
+
 /** Largest slides file or homework worksheet a mentor can upload, in MB (each file). */
 export const MAX_CLASS_FILE_MB = 5;
 

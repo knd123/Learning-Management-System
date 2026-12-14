@@ -206,7 +206,7 @@ function HomeworkTab({ data, onChange }: { data: MentorCourseDetail; onChange():
               </div>
               <div className="flex gap-1.5">
                 <Badge>
-                  {h.submissionCount}/{data.students.length} handed in
+                  {h.submissionCount}/{data.students.length} done
                 </Badge>
                 {h.submissionCount - h.reviewedCount > 0 && <Badge tone="blue">{h.submissionCount - h.reviewedCount} to review</Badge>}
               </div>

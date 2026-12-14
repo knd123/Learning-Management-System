@@ -38,6 +38,7 @@ import MentorClass from './pages/mentor/ClassPage.tsx';
 import MentorHome from './pages/mentor/Home.tsx';
 import MentorHomework from './pages/mentor/HomeworkReview.tsx';
 import MentorQuiz from './pages/mentor/QuizReview.tsx';
+import MentorReports from './pages/mentor/Reports.tsx';
 import MentorSchedule from './pages/mentor/Schedule.tsx';
 import MentorSession from './pages/mentor/SessionPage.tsx';
 import MentorStudent from './pages/mentor/StudentProgress.tsx';
@@ -96,6 +97,7 @@ export default function App() {
       <Route path="/mentor/sessions/:id" element={<Protected roles={['mentor', 'admin']}><MentorSession /></Protected>} />
       <Route path="/mentor/homework/:id" element={<Protected roles={['mentor', 'admin']}><MentorHomework /></Protected>} />
       <Route path="/mentor/quizzes/:id" element={<Protected roles={['mentor', 'admin']}><MentorQuiz /></Protected>} />
+      <Route path="/mentor/reports" element={<Protected roles={['mentor', 'admin']}><MentorReports /></Protected>} />
       <Route path="/mentor/students/:id" element={<Protected roles={['mentor', 'admin']}><MentorStudent /></Protected>} />
       <Route path="/mentor/profile" element={<Protected roles={['mentor']}><MentorProfilePage /></Protected>} />
       <Route path="/mentor/agreement" element={<Protected roles={['mentor']}><MentorAgreement /></Protected>} />

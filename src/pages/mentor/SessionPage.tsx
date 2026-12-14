@@ -116,6 +116,12 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
   const [topics, setTopics] = useState(report?.topicsCovered || '');
   const [notes, setNotes] = useState(report?.notes || '');
   const [attendance, setAttendance] = useState<Record<string, AttendanceMark>>(() => Object.fromEntries(students.map((s) => [s.id, report?.attendance[s.id] || 'present'])));
+  // "Was the last homework done?": asked for students who came and hadn't handed it in online.
+  const last = data.lastHomework;
+  const [lastDone, setLastDone] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(Object.entries(report?.lastHomework?.status || {}).filter(([id]) => !last?.alreadyDone.includes(id)).map(([id, status]) => [id, status !== 'not_done'])),
+  );
+  const toAsk = last ? students.filter((s) => attendance[s.id] !== 'absent' && !last.alreadyDone.includes(s.id)) : [];
   const [slidesFile, setSlidesFile] = useState<File | null>(null);
   const [recordingUrl, setRecordingUrl] = useState(session.recordingUrl || '');
   const [noVideo, setNoVideo] = useState(Boolean(session.noVideo && !session.recordingUrl));
@@ -141,7 +147,9 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const files = [...(slidesFile ? [slidesFile] : []), ...(hwMode === 'new' ? hw.files : [])];
+    const unanswered = (!report || report.lastHomework) && toAsk.find((s) => lastDone[s.id] === undefined);
     const problem =
+      (unanswered && `Was the last homework done? Choose an answer for ${unanswered.displayName}.`) ||
       (!slidesFile && !report?.slides && 'Attach the PowerPoint slides for this class.') ||
       (slidesFile && classFileProblem(slidesFile, 'slides')) ||
       (hwMode === 'new' ? homeworkProblem(hw, true) : !existingHw && 'Choose the homework already assigned.') ||
@@ -156,6 +164,7 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
       form.set('topicsCovered', topics);
       form.set('notes', notes);
       form.set('attendance', JSON.stringify(attendance));
+      if (last) form.set('lastHomework', JSON.stringify({ homeworkId: last.id, done: Object.fromEntries(toAsk.map((s) => [s.id, lastDone[s.id]])) }));
       form.set('recordingUrl', noVideo ? '' : recordingUrl);
       if (noVideo) {
         form.set('noVideo', 'true');
@@ -234,6 +243,20 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
               <span className="text-amber-800">Not added yet</span>
             )}
           </dd>
+          {report.lastHomework && Object.keys(report.lastHomework.status).length > 0 && (
+            <>
+              <dt className="text-ink-muted">Last homework</dt>
+              <dd className="flex flex-col gap-1">
+                {students
+                  .filter((s) => report.lastHomework!.status[s.id])
+                  .map((s) => (
+                    <span key={s.id}>
+                      {s.displayName}: <strong>{{ in_class: 'Done, shown in class', online: 'Handed in online', not_done: 'Not done yet' }[report.lastHomework!.status[s.id]]}</strong>
+                    </span>
+                  ))}
+              </dd>
+            </>
+          )}
           <dt className="text-ink-muted">Homework</dt>
           <dd>{data.homework ? <Link className="font-medium text-brand-700 hover:underline" to={`/mentor/homework/${data.homework.id}`}>{data.homework.title}</Link> : 'None'}</dd>
           <dt className="text-ink-muted">Attendance</dt>
@@ -351,6 +374,40 @@ function ReportCard({ data, onSaved, initialHeld }: { data: MentorSessionDetail;
                   </Select>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+        {last && (toAsk.length > 0 || last.alreadyDone.length > 0) && (
+          <div className="rounded-2xl border border-sand-200 p-4">
+            <p className="text-sm font-medium">Was the last homework done?</p>
+            <p className="mb-3 text-xs text-ink-muted">“{last.title}”. Students can bring it done to class instead of handing it in online. Answer yes if you saw it finished.</p>
+            <div className="flex flex-col gap-2">
+              {toAsk.map((s) => (
+                <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sand-50 px-3 py-2">
+                  <span className="text-sm font-medium">{s.displayName}</span>
+                  <div className="flex gap-2" role="radiogroup" aria-label={`Was the last homework done by ${s.displayName}?`}>
+                    {([[true, 'Yes, done'], [false, 'Not yet']] as Array<[boolean, string]>).map(([value, label]) => (
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={lastDone[s.id] === value}
+                        key={label}
+                        onClick={() => setLastDone({ ...lastDone, [s.id]: value })}
+                        className={`rounded-full px-3 py-1.5 text-sm font-semibold ${lastDone[s.id] === value ? 'bg-brand-700 text-white' : 'bg-white text-ink-soft hover:bg-sand-200'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {students
+                .filter((s) => last.alreadyDone.includes(s.id))
+                .map((s) => (
+                  <p key={s.id} className="flex items-center gap-2 px-3 text-sm text-ink-soft">
+                    <CheckCircle2 className="size-4 text-emerald-600" aria-hidden /> {s.displayName} already handed it in.
+                  </p>
+                ))}
             </div>
           </div>
         )}

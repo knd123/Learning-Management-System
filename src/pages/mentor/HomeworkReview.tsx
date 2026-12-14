@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { HomeworkReview as Review } from '../../../shared/api.ts';
 import type { Submission } from '../../../shared/types.ts';
+import { homeworkOnTime } from '../../../shared/classes.ts';
 import { AttachmentList } from '../../components/Attachments.tsx';
+import { doneInClass, handedInText } from '../../components/Homework.tsx';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, PageHeader, SectionTitle, Textarea, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { fmtDateTime } from '../../lib/format.ts';
@@ -13,6 +15,19 @@ export default function MentorHomework() {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error, loading, reload } = useApi<Review>(`/api/mentor/homework/${id}`);
+  const [marking, setMarking] = useState<string | null>(null);
+  const mark = async (studentId: string, done: boolean) => {
+    setMarking(studentId);
+    try {
+      await api.post(`/api/mentor/homework/${id}/in-class`, { studentId, done });
+      toast(done ? 'Marked as done in class.' : 'Mark removed.');
+      reload();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setMarking(null);
+    }
+  };
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error || 'Could not load homework.'} onRetry={reload} />;
   const { homework } = data;
@@ -54,32 +69,36 @@ export default function MentorHomework() {
           {data.missing.length > 0 && (
             <>
               <h3 className="mb-2 mt-6 text-sm font-semibold">Not handed in yet</h3>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="mb-2 text-xs text-ink-muted">Did they bring it to class? Mark it, and it counts as handed in.</p>
+              <ul className="flex flex-col gap-2">
                 {data.missing.map((s) => (
-                  <Badge key={s.id} tone="amber">
-                    {s.displayName}
-                  </Badge>
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sand-50 px-3 py-2 text-sm">
+                    <span className="font-medium">{s.displayName}</span>
+                    <Button size="sm" variant="secondary" loading={marking === s.id} onClick={() => mark(s.id, true)}>
+                      Done in class
+                    </Button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </>
           )}
         </Card>
         <div className="flex flex-col gap-4 lg:col-span-3">
           <SectionTitle>Submissions ({data.submissions.length})</SectionTitle>
-          {data.submissions.length ? data.submissions.map((s) => <SubmissionCard key={s.submission.id} submission={s.submission} studentName={s.studentName} dueAt={homework.dueAt} onSaved={reload} />) : <p className="text-sm text-ink-muted">No submissions yet.</p>}
+          {data.submissions.length ? data.submissions.map((s) => <SubmissionCard key={s.submission.id} submission={s.submission} studentName={s.studentName} dueAt={homework.dueAt} onSaved={reload} onUnmark={() => mark(s.submission.studentId, false)} />) : <p className="text-sm text-ink-muted">No submissions yet.</p>}
         </div>
       </div>
     </>
   );
 }
 
-function SubmissionCard({ submission, studentName, dueAt, onSaved }: { submission: Submission; studentName: string; dueAt?: string; onSaved(): void }) {
+function SubmissionCard({ submission, studentName, dueAt, onSaved, onUnmark }: { submission: Submission; studentName: string; dueAt?: string; onSaved(): void; onUnmark(): void }) {
   const toast = useToast();
   const [score, setScore] = useState(submission.score?.toString() ?? '');
   const [feedback, setFeedback] = useState(submission.feedback ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const late = dueAt && submission.submittedAt > dueAt;
+  const late = !homeworkOnTime({ dueAt }, submission);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,10 +121,18 @@ function SubmissionCard({ submission, studentName, dueAt, onSaved }: { submissio
         <p className="font-semibold">{studentName}</p>
         <div className="flex gap-1.5">
           {late && <Badge tone="amber">Late</Badge>}
-          {submission.reviewedAt ? <Badge tone="green">Reviewed</Badge> : <Badge tone="blue">Needs review</Badge>}
+          {submission.inClass && <Badge tone="green">Done in class</Badge>}
+          {doneInClass(submission) ? null : submission.reviewedAt ? <Badge tone="green">Reviewed</Badge> : <Badge tone="blue">Needs review</Badge>}
         </div>
       </div>
-      <p className="mb-2 text-xs text-ink-muted">Handed in {fmtDateTime(submission.submittedAt)}</p>
+      <p className="mb-2 text-xs text-ink-muted">
+        {handedInText(submission)}
+        {doneInClass(submission) && typeof submission.score !== 'number' && !submission.feedback && (
+          <button type="button" onClick={onUnmark} className="ml-2 font-semibold text-brand-700 hover:underline">
+            Not done after all
+          </button>
+        )}
+      </p>
       {submission.text && <p className="mb-3 whitespace-pre-wrap rounded-xl bg-sand-50 p-3 text-sm">{submission.text}</p>}
       <AttachmentList attachments={submission.attachments} />
       <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-[120px_1fr]">

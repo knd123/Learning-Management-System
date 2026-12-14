@@ -1,9 +1,11 @@
-import type { ClassSession, Course, CourseProgress, Homework, Quiz, QuizAttempt, ReportMetrics, Settings, StudentProgress, Submission, TopicScore } from '../../shared/types.ts';
+import type { ClassSession, Course, CourseProgress, EngagementCounts, Homework, Quiz, QuizAttempt, ReportMetrics, Settings, StudentProgress, Submission, TopicScore } from '../../shared/types.ts';
+import { homeworkOnTime, homeworkPastDue } from '../../shared/classes.ts';
 import { addMonths, monthInZone } from '../../shared/time.ts';
 import type { UserRecord } from '../auth.ts';
 import { C } from '../db/store.ts';
 import type { Deps } from '../deps.ts';
 import { usersById } from './access.ts';
+import { ENGAGEMENT_TRACKED_FROM, engagementKey, openedBy } from './engagement.ts';
 
 interface CourseData {
   course: Course;
@@ -68,33 +70,61 @@ export async function studentMonthMetrics(deps: Deps, student: UserRecord, month
   const data = await loadCourseData(deps, student.id);
   const mentors = await usersById(deps, data.map((d) => d.course.mentorId));
   const inMonth = (iso: string) => monthInZone(new Date(iso), tz) === month;
+  const opened = await openedBy(deps, student.id);
+  const tracked = (iso: string) => iso >= ENGAGEMENT_TRACKED_FROM;
+  const total = emptyEngagement();
 
   let classesScheduled = 0;
   let classesAttended = 0;
   let homeworkAssigned = 0;
   let homeworkSubmitted = 0;
-  let homeworkOnTime = 0;
+  let onTime = 0;
   const homeworkScores: number[] = [];
   const courses: ReportMetrics['courses'] = [];
 
   for (const { course, sessions, homework, submissions, attempts } of data) {
     const monthSessions = sessions.filter((s) => s.status !== 'cancelled' && inMonth(s.startAt) && new Date(s.endAt) <= now);
     let courseActivity = false;
+    const course_ = { scheduled: 0, attended: 0, assigned: 0, submitted: 0 };
+    const engagement = emptyEngagement();
     for (const s of monthSessions) {
       const a = attendanceFor(s, student.id);
       if (a === 'unknown') continue;
       courseActivity = true;
       classesScheduled++;
-      if (a === 'attended') classesAttended++;
+      course_.scheduled++;
+      if (a === 'attended') {
+        classesAttended++;
+        course_.attended++;
+      }
+      if (!tracked(s.startAt)) continue;
+      if (s.recording) {
+        engagement.recordingsAvailable++;
+        if (opened.has(engagementKey('recording', s.id))) engagement.recordingsWatched++;
+      }
+      const slides = s.report?.shareSlidesWithStudents ? s.report.slides : undefined;
+      if (slides?.kind === 'file') {
+        engagement.slidesAvailable++;
+        if (opened.has(engagementKey('slides', slides.fileId))) engagement.slidesOpened++;
+      }
     }
     const monthHomework = homework.filter((h) => inMonth(h.assignedAt));
     for (const h of monthHomework) {
       courseActivity = true;
-      homeworkAssigned++;
       const sub = submissions.get(h.id);
+      // Homework the student can still hand in or bring to the next class isn't counted yet.
+      if (!sub && h.dueAt && !homeworkPastDue(h, now)) continue;
+      homeworkAssigned++;
+      course_.assigned++;
+      const files = h.attachments.filter((a): a is Extract<typeof a, { kind: 'file' }> => a.kind === 'file');
+      if (files.length && tracked(h.assignedAt)) {
+        engagement.worksheetsAvailable++;
+        if (files.some((f) => opened.has(engagementKey('worksheet', f.fileId)))) engagement.worksheetsOpened++;
+      }
       if (!sub) continue;
       homeworkSubmitted++;
-      if (!h.dueAt || sub.submittedAt <= h.dueAt) homeworkOnTime++;
+      course_.submitted++;
+      if (homeworkOnTime(h, sub)) onTime++;
       if (typeof sub.score === 'number') homeworkScores.push(sub.score);
     }
     const attempt = attempts.find((a) => a.month === month);
@@ -108,7 +138,13 @@ export async function studentMonthMetrics(deps: Deps, student: UserRecord, month
       quizScore: attempt ? attempt.score : null,
       topicBreakdown: attempt?.topicBreakdown || {},
       topicsCovered: monthSessions.map((s) => s.report?.topicsCovered || '').filter(Boolean).slice(0, 8),
+      classesScheduled: course_.scheduled,
+      classesAttended: course_.attended,
+      homeworkAssigned: course_.assigned,
+      homeworkSubmitted: course_.submitted,
+      engagement,
     });
+    for (const k of Object.keys(total) as Array<keyof EngagementCounts>) total[k] += engagement[k];
   }
 
   const allAttempts = data.flatMap((d) => d.attempts).filter((a) => a.month <= month && a.month > addMonths(month, -6));
@@ -119,11 +155,16 @@ export async function studentMonthMetrics(deps: Deps, student: UserRecord, month
     attendanceRate: classesScheduled ? classesAttended / classesScheduled : null,
     homeworkAssigned,
     homeworkSubmitted,
-    homeworkOnTime,
+    homeworkOnTime: onTime,
     averageHomeworkScore: average(homeworkScores),
     courses,
     quizTrend: trend(allAttempts),
+    engagement: total,
   };
+}
+
+function emptyEngagement(): EngagementCounts {
+  return { recordingsAvailable: 0, recordingsWatched: 0, slidesAvailable: 0, slidesOpened: 0, worksheetsAvailable: 0, worksheetsOpened: 0 };
 }
 
 /** Long-run progress shown to students and their mentors. */

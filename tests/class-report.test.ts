@@ -121,7 +121,7 @@ describe('the class report: after class, to the family, in the class folder', ()
     const [homeworkId] = (await student.get<Array<{ id: string }>>('/api/student/homework')).map((h) => h.id);
     const awaiting = (await student.get<{ notifications: AppNotification[] }>('/api/notifications')).notifications.filter((n) => n.title === 'Homework awaiting submission');
     assert.equal(awaiting.length, 1);
-    assert.equal(awaiting[0].body, 'AI homework (Math with Nahom) is due Sun, Oct 11, 6:00 PM EDT. Do it on paper, then upload a photo of each page and hand it in.');
+    assert.equal(awaiting[0].body, 'AI homework (Math with Nahom) is due Sun, Oct 11, 6:00 PM EDT. Do it on paper, then upload a photo of each page, or bring it done to your next class and show your mentor.');
     assert.equal(awaiting[0].link, `/student/homework/${homeworkId}`);
     const overview = await student.get<StudentOverview>('/api/student/overview');
     assert.deepEqual(overview.homeworkDue.map((h) => h.id), [homeworkId], 'the dashboard lists it until it is handed in');

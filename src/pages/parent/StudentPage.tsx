@@ -49,7 +49,7 @@ export default function ParentStudentPage() {
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile label="Classes attended" value={summary.attendance.held ? `${summary.attendance.attended} of ${summary.attendance.held}` : '—'} hint="Last 30 days" />
-        <StatTile label="Homework handed in" value={`${summary.homework.submitted} of ${summary.homework.assigned}`} hint={summary.homework.late ? `${summary.homework.late} past due` : 'Nothing past due'} />
+        <StatTile label="Homework done" value={`${summary.homework.submitted} of ${summary.homework.assigned}`} hint={summary.homework.late ? `${summary.homework.late} past due` : 'Nothing past due'} />
         <StatTile label="Latest monthly quiz" value={summary.latestQuiz ? `${summary.latestQuiz.score}%` : '—'} hint={summary.latestQuiz ? `${summary.latestQuiz.subject} · ${monthLabel(summary.latestQuiz.month)}` : 'No quiz taken yet'} />
       </div>
 

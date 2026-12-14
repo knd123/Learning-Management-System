@@ -185,6 +185,14 @@ export type Attachment =
 
 export type AttendanceMark = 'present' | 'late' | 'absent';
 
+export type LastHomeworkStatus = 'in_class' | 'online' | 'not_done';
+
+export interface LastHomeworkCheck {
+  homeworkId: string;
+  title: string;
+  status: Record<string, LastHomeworkStatus>;
+}
+
 export interface SessionReport {
   /** The latest save; `firstSubmittedAt` keeps when the mentor first sent it. */
   submittedAt: string;
@@ -198,6 +206,8 @@ export interface SessionReport {
   shareSlidesWithStudents: boolean;
   homeworkId?: string;
   attendance: Record<string, AttendanceMark>;
+  /** "Was the last homework done?": the homework before this class, per student. */
+  lastHomework?: LastHomeworkCheck;
   /** When the report went to the student and the family (once, on the first submission). */
   familySentAt?: string;
 }
@@ -349,6 +359,8 @@ export interface Submission {
   feedback?: string;
   reviewedAt?: string;
   reviewedBy?: string;
+  /** The mentor saw the finished homework in class, so it counts as handed in without an upload. */
+  inClass?: { markedBy: string; markedAt: string; /** The class it was brought to, when answered in that class's report. */ sessionId?: string };
 }
 
 export interface Curriculum {
@@ -515,6 +527,16 @@ export interface RewardRequest {
   decidedBy?: string;
 }
 
+/** What the student opened in the portal: of the recordings, slides and worksheets they had, how many. */
+export interface EngagementCounts {
+  recordingsAvailable: number;
+  recordingsWatched: number;
+  slidesAvailable: number;
+  slidesOpened: number;
+  worksheetsAvailable: number;
+  worksheetsOpened: number;
+}
+
 export interface ReportMetrics {
   month: string;
   classesScheduled: number;
@@ -532,8 +554,16 @@ export interface ReportMetrics {
     quizScore: number | null;
     topicBreakdown: Record<string, TopicScore>;
     topicsCovered: string[];
+    /** This class only (older reports don't have these). */
+    classesScheduled?: number;
+    classesAttended?: number;
+    homeworkAssigned?: number;
+    homeworkSubmitted?: number;
+    engagement?: EngagementCounts;
   }>;
   quizTrend: Array<{ month: string; score: number }>;
+  /** Recordings, slides and worksheets opened (tracked from December 2026). */
+  engagement?: EngagementCounts;
 }
 
 export interface CourseProgress {
@@ -564,6 +594,13 @@ export interface ReportNarrative {
 
 export type ParentReportStatus = 'draft' | 'sent' | 'failed' | 'skipped';
 
+export interface MentorReportReview {
+  mentorId: string;
+  /** Shown to the family under the class, signed with the mentor's first name. */
+  note?: string;
+  reviewedAt: string;
+}
+
 export interface ParentReport {
   id: string; // `${studentId}__${YYYY-MM}`
   studentId: string;
@@ -572,6 +609,8 @@ export interface ParentReport {
   metrics: ReportMetrics;
   narrative: ReportNarrative;
   generatedBy: 'ai' | 'template';
+  /** Each class's mentor reviews the draft and may add a note for the family, by class id. */
+  mentorReviews?: Record<string, MentorReportReview>;
   recipients: string[];
   createdAt: string;
   updatedAt: string;
@@ -603,6 +642,7 @@ export type EmailKind =
   | 'mentor_standards'
   | 'reschedule'
   | 'missed_homework'
+  | 'report_review'
   | 'test';
 
 /**

@@ -30,6 +30,7 @@ const KIND_LABEL: Record<EmailLog['kind'], string> = {
   mentor_standards: 'Mentor not meeting standards',
   reschedule: 'Reschedule request',
   missed_homework: 'Missed homework (parents)',
+  report_review: 'Monthly reports to review (mentors)',
   test: 'Test',
 };
 

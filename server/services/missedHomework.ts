@@ -1,3 +1,4 @@
+import { HOMEWORK_BRING_DAYS, homeworkPastDue } from '../../shared/classes.ts';
 import type { Course, Homework, Settings, Submission } from '../../shared/types.ts';
 import type { UserRecord } from '../auth.ts';
 import { C } from '../db/store.ts';
@@ -7,6 +8,10 @@ import { emailButton, emailLayout, emailList, escapeHtml, sendEmail } from './em
 
 /** Parents are emailed when their child has not handed in this many homework assignments in a row. */
 export const MISSED_HOMEWORK_STREAK = 3;
+
+/** Homework may be brought to the next class instead, so it is only missed a week after its due date. */
+const GRACE_MS = HOMEWORK_BRING_DAYS * 86_400_000;
+const beforeGrace = (iso: string | Date) => new Date(new Date(iso).getTime() - GRACE_MS).toISOString();
 
 const MARK_ID = 'missed_homework_checked';
 
@@ -30,8 +35,8 @@ function dueMoment(iso: string, timeZone: string): string {
 
 /**
  * Emails a student's parents when the student's last three homework assignments (across their
- * classes, by due date) have passed their due date without being handed in. It only looks at
- * students with homework that went past due since the last run, so it reads a handful of
+ * classes, by due date) were neither handed in online by the due date nor marked done in class
+ * in the week after. It only looks at students with homework that became missed since the last run, so it reads a handful of
  * documents a day. Another email goes out after three more missed in a row, not on every one.
  */
 export async function sendMissedHomeworkReminders(deps: Deps, settings: Settings): Promise<number> {
@@ -43,7 +48,7 @@ export async function sendMissedHomeworkReminders(deps: Deps, settings: Settings
   await deps.store.put<CheckMark>(C.meta, { id: MARK_ID, at: now.toISOString(), countFrom });
   if (!mark || new Date(mark.at) >= now) return 0;
 
-  const justDue = await deps.store.findRange<Homework>(C.homework, {}, { field: 'dueAt', from: mark.at, to: now.toISOString() });
+  const justDue = await deps.store.findRange<Homework>(C.homework, {}, { field: 'dueAt', from: beforeGrace(mark.at), to: beforeGrace(now) });
   const studentIds = new Set<string>();
   const courses = new Map<string, Course | null>();
   for (const hw of justDue) {
@@ -76,13 +81,13 @@ export async function sendMissedHomeworkReminders(deps: Deps, settings: Settings
 /** The student's last three past-due assignments (due since counting began), if none of them was handed in. */
 async function missedStreak(deps: Deps, student: UserRecord, now: Date, countFrom: string): Promise<Array<{ homework: Homework; course: Course }> | null> {
   const courses = await coursesFor(deps, student);
-  // A few newest per class is enough: some of them may not be due yet.
+  // A few newest per class is enough: the last week's may still be brought to class.
   const lists = await Promise.all(
-    courses.map(async (course) => (await deps.store.findLatest<Homework>(C.homework, { courseId: course.id }, 'assignedAt', MISSED_HOMEWORK_STREAK + 2)).map((homework) => ({ homework, course }))),
+    courses.map(async (course) => (await deps.store.findLatest<Homework>(C.homework, { courseId: course.id }, 'assignedAt', MISSED_HOMEWORK_STREAK + 7)).map((homework) => ({ homework, course }))),
   );
   const pastDue = lists
     .flat()
-    .filter(({ homework }) => homework.dueAt && homework.dueAt >= countFrom && new Date(homework.dueAt) <= now)
+    .filter(({ homework }) => homework.dueAt && homework.dueAt >= countFrom && homeworkPastDue(homework, now))
     .sort((a, b) => b.homework.dueAt!.localeCompare(a.homework.dueAt!))
     .slice(0, MISSED_HOMEWORK_STREAK);
   if (pastDue.length < MISSED_HOMEWORK_STREAK) return null;
@@ -97,9 +102,9 @@ async function emailParents(deps: Deps, settings: Settings, student: UserRecord,
   const tz = student.timezone || settings.timezone;
   const items = missed.map(({ homework, course }) => `${course.subject}: ${homework.title} (due ${dueMoment(homework.dueAt!, tz)})`);
   const link = `${deps.appUrl}/parent/students/${student.id}`;
-  const intro = `${name} has not handed in the last ${MISSED_HOMEWORK_STREAK} homework assignments:`;
+  const intro = `${name} has not handed in the last ${MISSED_HOMEWORK_STREAK} homework assignments, online or in class:`;
   const why = `Homework after each class helps ${name} remember what was taught and practise it before the next class, and it prepares ${name} for the monthly quiz. Could you help by reminding ${name} to do each assignment within 24 hours of class?`;
-  const how = `Do the homework on paper with a pen or pencil, then sign in, open Homework, choose the assignment, tap "Attach photos or files" to add a photo of each page, and tap "Hand in homework". The assignments above can still be handed in.`;
+  const how = `There are two easy ways to finish homework. Do it on paper and bring the pages to the next class, where the mentor marks it as done. Or sign in, open Homework, choose the assignment, tap "Attach photos or files" to add a photo of each page, and tap "Hand in homework". The assignments above can still be handed in.`;
   const contact = `Questions? Reply to this email or write to us at ${settings.adminNotificationEmail}.`;
   await sendEmail(
     deps,

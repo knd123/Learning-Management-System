@@ -62,38 +62,39 @@ describe('parents hear when their child misses three homework assignments in a r
     await math('m2', '2026-11-05T23:00:00.000Z');
     await math('m3', '2026-11-06T23:00:00.000Z');
     await handIn('s1', binaScience, bina, '2026-11-04T20:00:00.000Z');
-    assert.equal(await tick('2026-11-04T12:00:00Z'), 0, 'Abel: 1 missed since counting began');
-    assert.equal(await tick('2026-11-06T12:00:00Z'), 0, 'Abel: 2 missed since counting began (the one missed before does not count); Bina handed in Science');
+    assert.equal(await tick('2026-11-11T12:00:00Z'), 0, 'Abel: 1 missed since counting began');
+    assert.equal(await tick('2026-11-13T12:00:00Z'), 0, 'Abel: 2 missed since counting began (the one missed before does not count); Bina handed in Science');
   });
 
   it("emails the parents (not the student) once the third in a row goes past due, across the child's classes", async () => {
-    assert.equal(await tick('2026-11-07T12:00:00Z'), 1, 'Abel missed m1, m2, m3; Bina handed in s1 in between');
+    assert.equal(await tick('2026-11-13T22:30:00Z'), 0, 'm3 can still be brought to class for a week after it was due');
+    assert.equal(await tick('2026-11-14T12:00:00Z'), 1, 'Abel missed m1, m2, m3; Bina handed in s1 in between');
     const [email] = missedEmails();
     assert.deepEqual(email.to, ['almaz@example.com']);
     assert.equal(email.subject, 'Abel has missed 3 homework assignments in a row');
-    assert.match(email.text, /Abel has not handed in the last 3 homework assignments:\n- Math: Homework m1 \(due Tue, Nov 3, 6:00 PM EST\)\n- Math: Homework m2 .*\n- Math: Homework m3 /);
+    assert.match(email.text, /Abel has not handed in the last 3 homework assignments, online or in class:\n- Math: Homework m1 \(due Tue, Nov 3, 6:00 PM EST\)\n- Math: Homework m2 .*\n- Math: Homework m3 /);
     assert.match(email.text, /within 24 hours of class/);
     assert.match(email.text, /"Attach photos or files"/);
     assert.match(email.text, new RegExp(`https://lms.example.org/parent/students/${abel.id}`));
     assert.match(email.html || '', /See Abel/);
-    assert.equal(await tick('2026-11-07T12:30:00Z'), 0, 'not again on the next run');
+    assert.equal(await tick('2026-11-14T12:30:00Z'), 0, 'not again on the next run');
   });
 
   it('does not repeat for the fourth or fifth missed, but does after three more in a row', async () => {
     await math('m4', '2026-11-08T23:00:00.000Z');
     await math('m5', '2026-11-09T23:00:00.000Z');
     await math('m6', '2026-11-10T23:00:00.000Z');
-    assert.equal(await tick('2026-11-09T12:00:00Z'), 1, 'Bina now missed m2, m3, m4; Abel is on a fourth');
+    assert.equal(await tick('2026-11-16T12:00:00Z'), 1, 'Bina now missed m2, m3, m4; Abel is on a fourth');
     assert.deepEqual(missedEmails().at(-1)!.to, ['hana@example.com']);
-    assert.equal(await tick('2026-11-10T12:00:00Z'), 0);
-    assert.equal(await tick('2026-11-11T12:00:00Z'), 1, 'Abel missed m4, m5, m6 since the first email; Bina is on m5, m6 after hers');
+    assert.equal(await tick('2026-11-17T12:00:00Z'), 0);
+    assert.equal(await tick('2026-11-18T12:00:00Z'), 1, 'Abel missed m4, m5, m6 since the first email; Bina is on m5, m6 after hers');
     assert.deepEqual(missedEmails().at(-1)!.to, ['almaz@example.com']);
     assert.match(missedEmails().at(-1)!.text, /Homework m4[\s\S]*Homework m5[\s\S]*Homework m6/);
     assert.equal(missedEmails().length, 3);
   });
 
   it('costs almost nothing on a run when no homework fell due', async () => {
-    const cost = await store.measure(() => tick('2026-11-11T12:30:00Z'));
+    const cost = await store.measure(() => tick('2026-11-18T12:30:00Z'));
     assert.equal(cost.readsBy[C.homework], 1, 'one empty query: which homework fell due since the last run');
     assert.equal(cost.readsBy[C.submissions] || 0, 0);
   });

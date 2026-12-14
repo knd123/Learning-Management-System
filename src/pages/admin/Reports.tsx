@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Send, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ReportDetail, ReportRow } from '../../../shared/api.ts';
+import type { MentorReviewStatus, ReportDetail, ReportRow } from '../../../shared/api.ts';
 import type { ParentReportStatus, ReportNarrative } from '../../../shared/types.ts';
 import { Badge, Button, ErrorBox, Field, Loading, Modal, Notice, PageHeader, Table, Textarea, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -37,7 +37,8 @@ export default function AdminReports() {
 
   const sendAll = async () => {
     const drafts = (data || []).filter((r) => r.report.status === 'draft');
-    if (!drafts.length || !window.confirm(`Email ${drafts.length} report(s) to parents now?`)) return;
+    const unreviewed = drafts.filter((r) => r.mentorReviews.some((m) => !m.reviewed)).length;
+    if (!drafts.length || !window.confirm(`Email ${drafts.length} report(s) to parents now?${unreviewed ? ` ${unreviewed} of them still wait for a mentor's review.` : ''}`)) return;
     setBusy(true);
     let sent = 0;
     for (const row of drafts) {
@@ -59,7 +60,7 @@ export default function AdminReports() {
     <>
       <PageHeader
         title="Parent reports"
-        subtitle="Monthly progress reports, written from attendance, homework and quiz results, emailed to parents."
+        subtitle="Monthly progress reports, written from attendance, homework, quiz results and how often students open class recordings, slides and worksheets. Each class's mentor reviews the report and can add a note before it is emailed to parents."
         actions={
           <>
             <Button variant="secondary" onClick={generate} loading={busy}>
@@ -95,11 +96,12 @@ export default function AdminReports() {
               <th>Attendance</th>
               <th>Homework</th>
               <th>Quiz scores</th>
+              <th>Mentor review</th>
               <th>Written by</th>
             </tr>
           </thead>
           <tbody>
-            {(data || []).map(({ report, studentName, grade }) => (
+            {(data || []).map(({ report, studentName, grade, mentorReviews }) => (
               <tr key={report.id} className="cursor-pointer hover:bg-sand-50" onClick={() => setOpenId(report.id)}>
                 <td>
                   <p className="font-medium text-brand-800">{studentName}</p>
@@ -112,12 +114,15 @@ export default function AdminReports() {
                 <td className="tabular-nums">{report.metrics.classesScheduled ? `${report.metrics.classesAttended}/${report.metrics.classesScheduled}` : '—'}</td>
                 <td className="tabular-nums">{report.metrics.homeworkAssigned ? `${report.metrics.homeworkSubmitted}/${report.metrics.homeworkAssigned}` : '—'}</td>
                 <td className="tabular-nums">{report.metrics.courses.map((c) => (c.quizScore === null ? null : `${c.subject} ${c.quizScore}%`)).filter(Boolean).join(', ') || '—'}</td>
+                <td>
+                  <ReviewBadge reviews={mentorReviews} status={report.status} />
+                </td>
                 <td>{report.generatedBy === 'ai' ? <Badge tone="blue">AI</Badge> : <Badge>Template</Badge>}</td>
               </tr>
             ))}
             {!data?.length && (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-ink-muted">
+                <td colSpan={7} className="py-8 text-center text-ink-muted">
                   No reports for {monthLabel(month)} yet. Use “Prepare reports” to create them now.
                 </td>
               </tr>
@@ -191,7 +196,7 @@ function ReportModal({ id, onClose, onChanged }: { id: string; onClose(): void; 
             <div className="flex flex-col gap-3">
               <Field label="Summary">{(fid) => <Textarea id={fid} rows={5} value={narrative.summary} onChange={(e) => setNarrative({ ...narrative, summary: e.target.value })} />}</Field>
               {(['strengths', 'focusAreas', 'recommendations'] as const).map((key) => (
-                <Field key={key} label={{ strengths: 'Strengths', focusAreas: 'Areas to focus on', recommendations: 'How parents can help' }[key]} hint="One per line.">
+                <Field key={key} label={{ strengths: 'Going well', focusAreas: 'Areas to focus on', recommendations: 'How parents can help' }[key]} hint="One per line.">
                   {(fid) => <Textarea id={fid} rows={3} value={narrative[key].join('\n')} onChange={(e) => setNarrative({ ...narrative, [key]: lines(e.target.value) })} />}
                 </Field>
               ))}
@@ -205,6 +210,9 @@ function ReportModal({ id, onClose, onChanged }: { id: string; onClose(): void; 
               </div>
             </div>
           ) : (
+            <MentorReviews reviews={data.mentorReviews} />
+          )}
+          {!editing && (
             <iframe title="Email preview" srcDoc={data.email.html} sandbox="" className="h-[60vh] w-full rounded-xl border border-sand-200 bg-sand-100" />
           )}
           {!editing && data.report.status !== 'skipped' && (
@@ -220,5 +228,34 @@ function ReportModal({ id, onClose, onChanged }: { id: string; onClose(): void; 
         </div>
       )}
     </Modal>
+  );
+}
+
+function ReviewBadge({ reviews, status }: { reviews: MentorReviewStatus[]; status: ParentReportStatus }) {
+  if (status === 'skipped' || !reviews.length) return <span className="text-ink-muted">—</span>;
+  const done = reviews.filter((r) => r.reviewed).length;
+  if (done === reviews.length) return <Badge tone="green">{reviews.length > 1 ? `All ${done} reviewed` : 'Reviewed'}</Badge>;
+  if (status === 'sent') return <span className="text-xs text-ink-muted">{done ? `${done} of ${reviews.length}` : 'Not reviewed'}</span>;
+  return <Badge tone="amber">{done ? `${done} of ${reviews.length} reviewed` : 'Waiting for mentor'}</Badge>;
+}
+
+function MentorReviews({ reviews }: { reviews: MentorReviewStatus[] }) {
+  if (!reviews.length) return null;
+  return (
+    <div className="rounded-xl border border-sand-200 p-3 text-sm">
+      <p className="mb-2 font-medium">Mentor review</p>
+      <ul className="flex flex-col gap-2">
+        {reviews.map((r) => (
+          <li key={r.courseId}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{r.courseTitle}</span>
+              <span className="text-ink-muted">· {r.mentorName}</span>
+              {r.reviewed ? <Badge tone="green">Reviewed{r.reviewedAt ? ` ${fmtDateTime(r.reviewedAt)}` : ''}</Badge> : <Badge tone="amber">Not reviewed yet</Badge>}
+            </div>
+            {r.note && <p className="mt-1 whitespace-pre-line text-ink-soft">“{r.note}”</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -13,7 +13,7 @@ import type { QuizBatch } from './ai.ts';
 import { generateMonthlyQuiz, quizIdFor, quizSource, saveMonthlyQuiz, type QuizSource } from './quizzes.ts';
 import { aiAllowanceLeft } from './usage.ts';
 import { sendRecordingReminders } from './recordings.ts';
-import { generateParentReport, reportIdFor, sendParentReport } from './reports.ts';
+import { askMentorsToReview, generateParentReport, reportIdFor, sendParentReport } from './reports.ts';
 import { ensureSessions } from './schedule.ts';
 import { getSettings } from './settings.ts';
 import { sendClientAgreementReminders } from './clientAgreements.ts';
@@ -245,6 +245,7 @@ async function generateDueReports(deps: Deps, result: JobResult) {
   if (local.day < settings.reportDay) return;
   const month = addMonths(`${local.year}-${String(local.month).padStart(2, '0')}`, -1);
   const students = await deps.store.find<UserRecord>(C.users, { role: 'student', active: true });
+  const generatedBefore = result.reportsGenerated;
   for (const student of students) {
     // Already generated: sent, waiting for review, or skipped for lack of activity.
     if (await deps.store.get<ParentReport>(C.reports, reportIdFor(student.id, month))) continue;
@@ -259,6 +260,8 @@ async function generateDueReports(deps: Deps, result: JobResult) {
     });
     if (outcome === 'failed') result.notes.push(`Report for ${student.displayName} failed; it will be retried.`);
   }
+  // New drafts waiting for review: their mentors are asked to check them and add a note (once a month).
+  if (result.reportsGenerated > generatedBefore) await askMentorsToReview(deps, month, settings);
 }
 
 /**

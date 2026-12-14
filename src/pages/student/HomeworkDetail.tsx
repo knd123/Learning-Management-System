@@ -3,10 +3,10 @@ import { useParams } from 'react-router';
 import type { HomeworkView } from '../../../shared/api.ts';
 import type { Attachment } from '../../../shared/types.ts';
 import { AttachmentLink, AttachmentList, AttachmentPicker, type PickedLinks } from '../../components/Attachments.tsx';
-import { HomeworkStatusBadge } from '../../components/Homework.tsx';
+import { doneInClass, handedInText, homeworkDueText, HomeworkStatusBadge } from '../../components/Homework.tsx';
 import { Button, Card, ErrorBox, Field, Loading, Notice, PageHeader, Textarea, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
-import { fmtDateTime, fmtRelative } from '../../lib/format.ts';
+import { fmtDateTime } from '../../lib/format.ts';
 import { useApi } from '../../lib/useApi.ts';
 
 export default function StudentHomeworkDetail() {
@@ -57,13 +57,13 @@ export default function StudentHomeworkDetail() {
 
   return (
     <>
-      <PageHeader title={data.title} subtitle={data.courseTitle} back={{ to: '/student/homework', label: 'Homework' }} actions={<HomeworkStatusBadge status={data.status} />} />
+      <PageHeader title={data.title} subtitle={data.courseTitle} back={{ to: '/student/homework', label: 'Homework' }} actions={<HomeworkStatusBadge status={data.status} submission={data.submission} />} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <h2 className="mb-2 font-semibold">Instructions</h2>
           {data.dueAt && (
             <p className="mb-3 text-sm text-ink-soft">
-              Due <strong>{fmtDateTime(data.dueAt)}</strong> ({fmtRelative(data.dueAt)})
+              {data.submission ? `Due ${fmtDateTime(data.dueAt)}` : homeworkDueText(data)}
             </p>
           )}
           <div className="whitespace-pre-wrap leading-relaxed">{data.instructions || 'See the attached files.'}</div>
@@ -86,7 +86,7 @@ export default function StudentHomeworkDetail() {
             <h2 className="mb-3 font-semibold">My work</h2>
             {data.submission && !editing ? (
               <div className="flex flex-col gap-3">
-                <p className="text-sm text-ink-soft">Handed in {fmtDateTime(data.submission.updatedAt)}</p>
+                <p className="text-sm text-ink-soft">{doneInClass(data.submission) ? `${handedInText(data.submission)}. Your mentor marked it, so there is nothing more to do.` : `Handed in ${fmtDateTime(data.submission.updatedAt)}`}</p>
                 {data.submission.text && <p className="whitespace-pre-wrap rounded-xl bg-sand-50 p-3 text-sm">{data.submission.text}</p>}
                 <div className="flex flex-wrap gap-2">
                   {data.submission.attachments.map((a, i) => (
@@ -95,12 +95,17 @@ export default function StudentHomeworkDetail() {
                 </div>
                 {!reviewed && (
                   <Button variant="secondary" className="self-start" onClick={() => setEditing(true)}>
-                    Edit my work
+                    {doneInClass(data.submission) ? 'Add photos (optional)' : 'Edit my work'}
                   </Button>
                 )}
               </div>
             ) : (
               <form onSubmit={submit} className="flex flex-col gap-4">
+                {!data.submission && (
+                  <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
+                    <strong>Two ways to finish:</strong> hand it in here, or do it on paper and bring it to your next class. Your mentor will mark it as done.
+                  </p>
+                )}
                 {formError && <ErrorBox message={formError} />}
                 <Field label="Your answer">{(fid) => <Textarea id={fid} rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your answers here…" />}</Field>
                 {kept.length > 0 && (

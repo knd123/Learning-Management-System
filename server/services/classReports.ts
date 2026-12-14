@@ -1,5 +1,5 @@
 import type { ClassReportDetail, ClassReportRow } from '../../shared/api.ts';
-import type { ClassFeedback, ClassSession, Course, Homework, Submission } from '../../shared/types.ts';
+import type { ClassFeedback, ClassSession, Course, Homework, LastHomeworkStatus, Submission } from '../../shared/types.ts';
 import type { UserRecord } from '../auth.ts';
 import { C } from '../db/store.ts';
 import type { Deps } from '../deps.ts';
@@ -9,6 +9,7 @@ import { emailButton, emailLayout, emailList, emailTable, escapeHtml, sendEmail 
 import { notify, notifyAdmins } from './notifications.ts';
 import { getSettings } from './settings.ts';
 
+const LAST_HOMEWORK: Record<LastHomeworkStatus, string> = { in_class: 'done, shown in class', online: 'handed in online', not_done: 'not done yet' };
 const ATTENDED: Record<string, string> = { present: 'Attended', late: 'Attended (joined late)', absent: 'Absent' };
 
 function day(iso: string, timeZone: string): string {
@@ -41,6 +42,7 @@ export async function sendClassReport(deps: Deps, session: ClassSession, course:
       ['Date', `${when} · ${report.durationMinutes} minutes`],
       ['Attendance', ATTENDED[report.attendance[studentId]]],
       ['Covered', report.topicsCovered],
+      ['Last homework', report.lastHomework?.status[studentId] && `${report.lastHomework.title}: ${LAST_HOMEWORK[report.lastHomework.status[studentId]]}`],
       ['Homework', homework ? `${homework.title}${homework.dueAt ? ` (due ${moment(homework.dueAt, tz)})` : ''}` : undefined],
       ['Homework practises', homework?.topic && homework.topic !== homework.title ? homework.topic : undefined],
       ['Goal', homework?.learningGoal],
@@ -80,7 +82,7 @@ export async function sendClassReport(deps: Deps, session: ClassSession, course:
     await notify(deps, student.id, `Class report: ${course.title}`, `Covered: ${report.topicsCovered}.${due}`, `/student/classes/${course.id}`);
     // Homework the student hasn't handed in yet gets its own notice, straight to the hand-in page.
     if (homework && !(await deps.store.get<Submission>(C.submissions, `${homework.id}__${student.id}`))) {
-      await notify(deps, student.id, 'Homework awaiting submission', `${homework.title} (${course.title})${homework.dueAt ? ` is due ${moment(homework.dueAt, tz)}` : ' is waiting for you'}. Do it on paper, then upload a photo of each page and hand it in.`, `/student/homework/${homework.id}`);
+      await notify(deps, student.id, 'Homework awaiting submission', `${homework.title} (${course.title})${homework.dueAt ? ` is due ${moment(homework.dueAt, tz)}` : ' is waiting for you'}. Do it on paper, then upload a photo of each page, or bring it done to your next class and show your mentor.`, `/student/homework/${homework.id}`);
     }
     const parents = await deps.store.find<UserRecord>(C.users, { role: 'parent' }, { arrayContains: { field: 'linkedStudentIds', value: student.id } });
     for (const parent of parents.filter((p) => p.active)) {
@@ -178,10 +180,14 @@ export async function classReportDetail(deps: Deps, sessionId: string): Promise<
           ...homework,
           submissions: course.studentIds.map((id) => {
             const sub = submissions.find((s) => s.studentId === id);
-            return { studentName: name(id), submittedAt: sub?.submittedAt, score: sub?.score, reviewedAt: sub?.reviewedAt };
+            return { studentName: name(id), submittedAt: sub?.submittedAt, score: sub?.score, reviewedAt: sub?.reviewedAt, ...(sub?.inClass ? { inClass: true } : {}) };
           }),
         }
       : undefined,
+    lastHomework: report.lastHomework && {
+      title: report.lastHomework.title,
+      students: course.studentIds.flatMap((id) => (report.lastHomework!.status[id] ? [{ studentName: name(id), status: report.lastHomework!.status[id] }] : [])),
+    },
     recording: session.recording
       ? { url: session.recording.url, addedAt: session.recording.addedAt, addedByName: people.get(session.recording.addedBy)?.displayName || 'Mentor', availableUntil: session.recording.availableUntil }
       : undefined,

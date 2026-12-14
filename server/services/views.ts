@@ -1,3 +1,4 @@
+import { homeworkPastDue } from '../../shared/classes.ts';
 import type { HomeworkStatus, HomeworkView, MentorSessionView, QuizSummary, RosterStudent, SessionView } from '../../shared/api.ts';
 import type { ClassSession, Course, Homework, Quiz, QuizAttempt, Submission } from '../../shared/types.ts';
 import type { UserRecord } from '../auth.ts';
@@ -64,7 +65,7 @@ export function mentorSessionView(session: ClassSession, course: Course, now: Da
 
 export function homeworkStatus(homework: Homework, submission: Submission | undefined, now: Date): HomeworkStatus {
   if (submission) return typeof submission.score === 'number' || submission.feedback ? 'reviewed' : 'submitted';
-  return homework.dueAt && new Date(homework.dueAt) < now ? 'late' : 'todo';
+  return homeworkPastDue(homework, now) ? 'late' : 'todo';
 }
 
 export function homeworkView(homework: Homework, courseTitle: string, submission: Submission | undefined, now: Date): HomeworkView {

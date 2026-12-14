@@ -28,6 +28,8 @@ function Facts({ rows }: { rows: Array<[string, ReactNode]> }) {
 }
 
 /** One class report in full, for quality control: everything the mentor sent, plus attendance and the student's rating. */
+const LAST_HOMEWORK = { in_class: 'Done, shown in class', online: 'Handed in online', not_done: 'Not done yet' };
+
 export default function AdminClassReport() {
   const { id } = useParams();
   const toast = useToast();
@@ -132,7 +134,7 @@ export default function AdminClassReport() {
                     {homework.submissions.map((s) => (
                       <li key={s.studentName}>
                         {s.studentName}:{' '}
-                        {s.submittedAt ? `handed in ${fmtDateTime(s.submittedAt)}${typeof s.score === 'number' ? ` · score ${s.score}` : s.reviewedAt ? ' · reviewed' : ' · not reviewed yet'}` : 'not handed in yet'}
+                        {s.submittedAt ? `${s.inClass ? 'done in class' : 'handed in'} ${fmtDateTime(s.submittedAt)}${typeof s.score === 'number' ? ` · score ${s.score}` : s.reviewedAt ? ' · reviewed' : ' · not reviewed yet'}` : 'not handed in yet'}
                       </li>
                     ))}
                   </ul>
@@ -145,6 +147,19 @@ export default function AdminClassReport() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {data.lastHomework && data.lastHomework.students.length > 0 && (
+            <Card>
+              <SectionTitle>Last homework</SectionTitle>
+              <p className="text-sm text-ink-soft">{data.lastHomework.title}</p>
+              <ul className="mt-2 flex flex-col gap-1 text-sm">
+                {data.lastHomework.students.map((s) => (
+                  <li key={s.studentName}>
+                    {s.studentName}: <strong>{LAST_HOMEWORK[s.status]}</strong>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card>
             <SectionTitle>Class</SectionTitle>
             <Facts

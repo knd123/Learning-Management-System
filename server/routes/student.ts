@@ -10,6 +10,7 @@ import { C } from '../db/store.ts';
 import type { Deps } from '../deps.ts';
 import { badRequest, h, HttpError, jsonField, notFound, str } from '../http.ts';
 import { courseForStudent, coursesFor, usersById } from '../services/access.ts';
+import { markOpened } from '../services/engagement.ts';
 import { pendingFeedback, submitFeedback } from '../services/feedback.ts';
 import { linkAttachments, saveUpload } from '../services/files.ts';
 import { connectParents } from '../services/invites.ts';
@@ -270,6 +271,7 @@ export function studentRoutes(deps: Deps, upload: Upload): Router {
         attachments,
         submittedAt: existing?.submittedAt || now,
         updatedAt: now,
+        ...(existing?.inClass ? { inClass: existing.inClass } : {}),
       };
       await deps.store.put(C.submissions, submission);
       res.json(homeworkView(homework, course.title, submission, deps.now()));
@@ -315,6 +317,8 @@ export function studentRoutes(deps: Deps, upload: Upload): Router {
 
       const asked = /^bytes=(\d+)-(\d*)$/.exec(String(req.headers.range || ''));
       const start = asked ? Number(asked[1]) : 0;
+      // The player asks for the start of the video when it begins playing: that is a view.
+      if (start === 0 && req.user!.role === 'student') await markOpened(deps, 'recording', req.user!.id, session.id, session.courseId);
       const end = Math.min(asked?.[2] ? Number(asked[2]) : Infinity, start + VIDEO_CHUNK_BYTES - 1);
       const chunk = await deps.videos.read(rec.driveFileId, rec.driveResourceKey, start, end).catch((err) => {
         console.error('[drive] could not read a recording:', err);

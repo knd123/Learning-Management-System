@@ -2,7 +2,7 @@ import { BookOpen, CalendarDays, ClipboardList, PenLine, Sparkles } from 'lucide
 import { Link } from 'react-router';
 import type { HomeworkView, StudentOverview } from '../../../shared/api.ts';
 import { missingStudentDetails } from '../../../shared/profile.ts';
-import { HomeworkCard } from '../../components/Homework.tsx';
+import { HomeworkCard, homeworkDueText } from '../../components/Homework.tsx';
 import { RecentClasses } from '../../components/RecentClasses.tsx';
 import { StudentRequests } from '../../components/StudentRequests.tsx';
 import { isLive, JoinButton, StudentSessionRow, useNow } from '../../components/Sessions.tsx';
@@ -184,6 +184,7 @@ function HomeworkAwaiting({ homework }: { homework: HomeworkView[] }) {
         <PenLine className="size-5" />
         Homework awaiting submission{homework.length > 1 ? ` (${homework.length})` : ''}
       </p>
+      <p className="mt-1 text-sm text-ink-soft">Upload a photo of your work, or bring it done to your next class and show your mentor.</p>
       <ul className="mt-3 flex flex-col divide-y divide-amber-200">
         {shown.map((h) => (
           <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
@@ -194,7 +195,7 @@ function HomeworkAwaiting({ homework }: { homework: HomeworkView[] }) {
                 {h.dueAt && (
                   <span className={h.status === 'late' ? 'font-semibold text-red-700' : undefined}>
                     {' · '}
-                    {h.status === 'late' ? 'Past due' : 'Due'} {fmtDateTime(h.dueAt)} ({fmtRelative(h.dueAt)})
+                    {homeworkDueText(h)}
                   </span>
                 )}
               </span>

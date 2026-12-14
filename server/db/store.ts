@@ -73,6 +73,8 @@ export const C = {
   noticeStamps: 'noticeStamps',
   /** One document per month with metered usage: recording playback bytes and AI spending. */
   usage: 'usage',
+  /** The first time each student opened a class recording, slides or a homework worksheet (for monthly reports). */
+  engagement: 'engagement',
 } as const;
 
 function matches(doc: Record<string, unknown>, where: Where = {}, options: FindOptions = {}): boolean {

@@ -1,5 +1,6 @@
 // Response shapes of the REST API, shared by server and client.
-import type { AppNotification, Attachment, AttendanceMark, ClassSession, ClassType, ClientAgreement, Course, Curriculum, CurriculumWindow, EmailLog, Homework, MatchItem, MatchRequest, MentorAgreement, ParentLinkRequest, ParentReport, PrepaidClasses, PublicUser, Quiz, QuizAttempt, QuizStatus, RewardRequest, Role, ScheduleSlot, SessionReport, Settings, Submission } from './types.ts';
+import type { MentorReportReview, ReportMetrics, ReportNarrative, ParentReportStatus } from './types.ts';
+import type { AppNotification, Attachment, AttendanceMark, ClassSession, ClassType, ClientAgreement, Course, Curriculum, CurriculumWindow, EmailLog, Homework, LastHomeworkStatus, MatchItem, MatchRequest, MentorAgreement, ParentLinkRequest, ParentReport, PrepaidClasses, PublicUser, Quiz, QuizAttempt, QuizStatus, RewardRequest, Role, ScheduleSlot, SessionReport, Settings, Submission } from './types.ts';
 
 export interface SessionView {
   id: string;
@@ -432,6 +433,8 @@ export interface MentorSessionDetail {
   course: Course;
   students: RosterStudent[];
   homework?: Homework;
+  /** The homework set before this class, for "Was the last homework done?", and the students who had already handed it in. */
+  lastHomework?: { id: string; title: string; alreadyDone: string[] };
   recordingAccessDays: number;
   aiEnabled: boolean;
 }
@@ -525,7 +528,9 @@ export interface ClassReportDetail {
   date: string;
   slides?: Attachment;
   attendance: Array<{ studentName: string; mark: AttendanceMark; joinedAt?: string }>;
-  homework?: Homework & { submissions: Array<{ studentName: string; submittedAt?: string; score?: number; reviewedAt?: string }> };
+  homework?: Homework & { submissions: Array<{ studentName: string; submittedAt?: string; score?: number; reviewedAt?: string; inClass?: boolean }> };
+  /** The answer to "Was the last homework done?" */
+  lastHomework?: { title: string; students: Array<{ studentName: string; status: LastHomeworkStatus }> };
   recording?: { url: string; addedAt: string; addedByName: string; availableUntil: string };
   /** The mentor reported no video because of technical issues. */
   noVideo?: { note?: string; reportedAt: string; reportedByName: string };
@@ -571,12 +576,40 @@ export interface ReportRow {
   report: ParentReport;
   studentName: string;
   grade?: number;
+  /** Each class in the report and whether its mentor has reviewed it. */
+  mentorReviews: MentorReviewStatus[];
+}
+
+export interface MentorReviewStatus {
+  courseId: string;
+  courseTitle: string;
+  mentorName: string;
+  reviewed: boolean;
+  note?: string;
+  reviewedAt?: string;
+}
+
+/** One student's monthly report, as the mentor of one of their classes reviews it. */
+export interface MentorReportItem {
+  reportId: string;
+  month: string;
+  status: ParentReportStatus;
+  studentId: string;
+  studentName: string;
+  grade?: number;
+  courseId: string;
+  courseTitle: string;
+  /** This class's figures (attendance, homework, quiz, engagement). */
+  course: ReportMetrics['courses'][number];
+  narrative: ReportNarrative;
+  review?: MentorReportReview;
 }
 
 export interface ReportDetail {
   report: ParentReport;
   student: PublicUser;
   email: { subject: string; html: string };
+  mentorReviews: MentorReviewStatus[];
 }
 
 export type { EmailLog, Settings };

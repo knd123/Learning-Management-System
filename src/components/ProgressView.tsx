@@ -31,7 +31,7 @@ export function ProgressView({ progress }: { progress: StudentProgress }) {
           hint={delta === null ? 'Monthly quizzes measure what you practised' : `${delta >= 0 ? '+' : ''}${delta} points vs the month before`}
         />
         <StatTile label="Classes attended" value={pct(attended, held)} hint={held ? `${attended} of ${held} classes` : 'No classes logged yet'} />
-        <StatTile label="Homework handed in" value={pct(submitted, assigned)} hint={assigned ? `${submitted} of ${assigned} assignments` : 'No homework yet'} />
+        <StatTile label="Homework done" value={pct(submitted, assigned)} hint={assigned ? `${submitted} of ${assigned} assignments` : 'No homework yet'} />
       </div>
 
       {courses.some((c) => c.quizHistory.length) && (
