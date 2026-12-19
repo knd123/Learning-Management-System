@@ -30,7 +30,7 @@ describe('the team pairing a student with a mentor by hand', () => {
       subjects: ['Chemistry'], availability: week, weeklyCapacityHours: 5, timezone: NY,
     }), 201)).user;
     nahom = (await new Client(h).post<{ user: PublicUser }>('/api/auth/signup', {
-      displayName: 'Nahom Tadesse', email: 'nahom@example.com', schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9,
+      displayName: 'Nahom Tadesse', email: 'nahom@example.com', schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9,
       subjects: ['Math'], subjectHours: { Math: 2 }, availability: week, timezone: NY,
       parents: [{ name: 'Tigist Tadesse', email: 'tigist@example.com', phone: '+1 202 555 0100' }], username: 'nahom', password: 'nahom-pass-1',
     }, 201)).user;

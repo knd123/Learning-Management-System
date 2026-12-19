@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { ChevronRight, Handshake, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -45,7 +46,7 @@ export default function AdminMatches() {
                   <Badge tone={request.kind === 'new_student' ? 'blue' : request.kind === 'mentor_request' ? 'amber' : 'gray'}>{REQUEST_KIND_LABEL[request.kind]}</Badge>
                 </div>
                 <p className="text-sm text-ink-soft">
-                  {[student.grade && `Grade ${student.grade}`, student.schoolName, placeText(student)].filter(Boolean).join(' · ')}
+                  {[student.grade != null && `${gradeLabel(student.grade)}`, student.schoolName, placeText(student)].filter(Boolean).join(' · ')}
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {request.items.map((i) => (

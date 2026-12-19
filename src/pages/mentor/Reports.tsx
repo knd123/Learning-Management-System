@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { CheckCircle2, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -102,7 +103,7 @@ function ReportCard({ item, onSaved }: { item: MentorReportItem; onSaved(): void
           <h3 className="font-semibold">{item.studentName}</h3>
           <p className="text-sm text-ink-soft">
             {item.courseTitle}
-            {item.grade ? ` · Grade ${item.grade}` : ''}
+            {item.grade != null ? ` · ${gradeLabel(item.grade)}` : ''}
           </p>
         </div>
         {sent ? (

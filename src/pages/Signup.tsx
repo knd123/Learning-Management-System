@@ -1,3 +1,4 @@
+import { ageProblem, gradeLabel, gradeRange, MAX_AGE, MIN_AGE, PROGRAMS, programGradeProblem, type StudentProgram } from '../../shared/grades.ts';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -29,7 +30,10 @@ export interface IntakeForm {
   country: string;
   city: string;
   state: string;
+  program: StudentProgram;
   grade: string;
+  /** Age in years, as typed. */
+  age: string;
   subjects: string[];
   /** Hours per week by subject; a subject not listed has the default. */
   subjectHours: Record<string, number>;
@@ -62,7 +66,12 @@ export function intakeProblem(form: IntakeForm, step: number): string | null {
   if (step === 0) {
     if (!form.displayName.trim()) return 'Please enter the student’s full name.';
     if (!EMAIL_RE.test(form.email.trim())) return 'Please enter a valid email address.';
-    if (!form.schoolName.trim()) return 'Please enter the school name.';
+    const gradeIssue = programGradeProblem(form.program, Number(form.grade));
+    if (gradeIssue) return gradeIssue;
+    if (!form.age.trim()) return 'Please enter the student’s age.';
+    const ageIssue = ageProblem(Number(form.age), form.program);
+    if (ageIssue) return ageIssue;
+    if (!form.schoolName.trim() && form.program !== 'bright_start') return 'Please enter the school name.';
     if (!form.country) return 'Please choose the country where the student lives.';
     const region = regionField(form.country);
     if (!form.city.trim()) return 'Please enter the city.';
@@ -115,25 +124,59 @@ export function IntakeFields({ form, set, step, subjectOptions, fromInvite }: { 
         0,
         'About the student',
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-2 text-sm font-semibold">Which program?</legend>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(Object.keys(PROGRAMS) as StudentProgram[]).map((p) => (
+                <label
+                  key={p}
+                  className={clsx(
+                    'flex cursor-pointer gap-3 rounded-xl border p-3 text-sm',
+                    form.program === p ? 'border-brand-700 bg-brand-50 ring-1 ring-brand-700' : 'border-sand-300 bg-white hover:bg-sand-50',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="program"
+                    value={p}
+                    checked={form.program === p}
+                    onChange={() => set({ program: p, ...(programGradeProblem(p, Number(form.grade)) ? { grade: p === 'bright_start' ? '0' : '9' } : {}) })}
+                    className="mt-0.5 size-4 accent-brand-700"
+                  />
+                  <span>
+                    <span className="block font-semibold">{PROGRAMS[p].label}</span>
+                    <span className="text-ink-soft">{PROGRAMS[p].description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <Field label="Student's full name" className="sm:col-span-2">
             {(id) => <Input id={id} value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} autoComplete="name" required />}
           </Field>
-          <Field label="Student's email" hint={fromInvite ? 'Where the set-up link was sent.' : "If the student doesn't have their own email, use a parent's."}>
+          <Field label="Student's email" className="sm:col-span-2" hint={fromInvite ? 'Where the set-up link was sent.' : "If the student doesn't have their own email, use a parent's."}>
             {(id) => <Input id={id} type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" readOnly={fromInvite} required />}
           </Field>
           <Field label="Grade">
             {(id) => (
               <Select id={id} value={form.grade} onChange={(e) => set({ grade: e.target.value })}>
-                {Array.from({ length: 10 }, (_, i) => i + 3).map((g) => (
+                {gradeRange(...PROGRAMS[form.program].grades).map((g) => (
                   <option key={g} value={g}>
-                    Grade {g}
+                    {g === -1 ? 'Pre-K (not in school yet)' : gradeLabel(g)}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
-          <Field label="School name" className="sm:col-span-2" hint="The high school (or current school) the student attends.">
-            {(id) => <Input id={id} value={form.schoolName} onChange={(e) => set({ schoolName: e.target.value })} required />}
+          <Field label="Age" hint={form.program === 'bright_start' ? 'In years. Bright Start is for ages 3–8.' : 'In years.'}>
+            {(id) => <Input id={id} type="number" inputMode="numeric" min={MIN_AGE} max={MAX_AGE} step={1} value={form.age} onChange={(e) => set({ age: e.target.value })} required />}
+          </Field>
+          <Field
+            label={form.program === 'bright_start' ? 'School, preschool or daycare (optional)' : 'School name'}
+            className="sm:col-span-2"
+            hint={form.program === 'bright_start' ? 'Leave empty if the child isn’t in school yet.' : 'The high school (or current school) the student attends.'}
+          >
+            {(id) => <Input id={id} value={form.schoolName} onChange={(e) => set({ schoolName: e.target.value })} required={form.program !== 'bright_start'} />}
           </Field>
           <Field label="Country" className="sm:col-span-2" hint="Where the student lives. Classes are online, so families anywhere are welcome.">
             {(id) => <CountrySelect id={id} value={form.country} onChange={(country) => set({ country })} required />}
@@ -188,7 +231,9 @@ export function intakePayload(form: IntakeForm) {
     country: form.country,
     city: form.city,
     state: form.state,
+    program: form.program,
     grade: Number(form.grade),
+    age: Number(form.age),
     subjects: form.subjects,
     subjectHours: chosenHours(form),
     timezone: form.timezone,
@@ -205,6 +250,8 @@ export default function SignupPage({ invite }: { invite?: { token: string; info:
   const config = useApi<PublicConfig>('/api/auth/config');
   const info = invite?.info;
   const [step, setStep] = useState(0);
+  // The website can link straight to Bright Start: /signup?program=bright-start
+  const brightStartLink = /^bright[-_]?start$/i.test(new URLSearchParams(window.location.search).get('program') || '');
   const [form, setForm] = useState<IntakeForm>({
     displayName: info?.name || '',
     email: info?.email || '',
@@ -212,7 +259,9 @@ export default function SignupPage({ invite }: { invite?: { token: string; info:
     country: browserCountry(),
     city: '',
     state: '',
-    grade: '9',
+    program: brightStartLink ? 'bright_start' : 'tutoring',
+    grade: brightStartLink ? '0' : '9',
+    age: '',
     subjects: [],
     subjectHours: {},
     timezone: browserTimeZone(),

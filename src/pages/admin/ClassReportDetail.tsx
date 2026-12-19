@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { CheckCircle2, ExternalLink, Star, VideoOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
@@ -165,7 +166,7 @@ export default function AdminClassReport() {
             <SectionTitle>Class</SectionTitle>
             <Facts
               rows={[
-                ['Subject', `${row.subject} · Grade ${data.gradeLevel}`],
+                ['Subject', `${row.subject} · ${gradeLabel(data.gradeLevel)}`],
                 ['Mentor', row.mentorName],
                 ['Scheduled', `${fmtDay(row.startAt)}, ${fmtTimeRange(row.startAt, row.endAt)}`],
                 ['Moved from', data.originalStartAt ? fmtDateTime(data.originalStartAt) : undefined],

@@ -30,7 +30,7 @@ describe('students choosing a mentor', () => {
     }), 201)).user;
     student = new Client(h);
     await student.post('/api/auth/signup', {
-      displayName: 'Nahom Tadesse', email: 'nahom@example.com', schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9,
+      displayName: 'Nahom Tadesse', email: 'nahom@example.com', schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9,
       subjects: ['Math'], subjectHours: { Math: 2 }, availability: week, timezone: NY,
       parentName: 'Tigist Tadesse', parentPhone: '+1 202 555 0100', parentEmail: 'tigist@example.com', username: 'nahom', password: 'nahom-pass-1',
     }, 201);

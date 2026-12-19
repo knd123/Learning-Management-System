@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { ChevronLeft, ChevronRight, Send, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MentorReviewStatus, ReportDetail, ReportRow } from '../../../shared/api.ts';
@@ -105,7 +106,7 @@ export default function AdminReports() {
               <tr key={report.id} className="cursor-pointer hover:bg-sand-50" onClick={() => setOpenId(report.id)}>
                 <td>
                   <p className="font-medium text-brand-800">{studentName}</p>
-                  {grade && <p className="text-xs text-ink-muted">Grade {grade}</p>}
+                  {grade != null && <p className="text-xs text-ink-muted">{gradeLabel(grade)}</p>}
                 </td>
                 <td>
                   <Badge tone={STATUS[report.status].tone}>{STATUS[report.status].label}</Badge>

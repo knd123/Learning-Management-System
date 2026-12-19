@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { CalendarClock, ChevronRight, ClipboardList, FileSignature, Hourglass, MailCheck, MapPin, Plus, Sparkles, UsersRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -167,7 +168,7 @@ function ChildCard({ child }: { child: ParentChildSummary }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-lg font-semibold group-hover:text-brand-800">{student.displayName}</p>
-          <p className="text-sm text-ink-soft">{[student.grade ? `Grade ${student.grade}` : null, student.schoolName].filter(Boolean).join(' · ')}</p>
+          <p className="text-sm text-ink-soft">{[student.grade != null ? `${gradeLabel(student.grade)}` : null, student.schoolName].filter(Boolean).join(' · ')}</p>
         </div>
         <ChevronRight className="size-5 text-ink-muted group-hover:text-brand-700" />
       </div>

@@ -1,3 +1,4 @@
+import { gradeLabel, levelText } from '../../../shared/grades.ts';
 import { BookOpen, CalendarCheck, CheckCircle2, ClipboardCheck, FileSignature, FileStack, Hourglass, MapPin, School, Users } from 'lucide-react';
 import { Link } from 'react-router';
 import type { MentorOverview, MentorStudentCard, ReviewItem } from '../../../shared/api.ts';
@@ -127,7 +128,7 @@ export default function MentorHome() {
                   <span>
                     <span className="block font-semibold">{r.studentName}</span>
                     <span className="text-sm text-ink-soft">
-                      {[r.grade && `Grade ${r.grade}`, `${r.subject} · ${r.hoursPerWeek} h/week`].filter(Boolean).join(' · ')}
+                      {[r.grade != null && `${gradeLabel(r.grade)}`, `${r.subject} · ${r.hoursPerWeek} h/week`].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   <Badge tone="amber">
@@ -184,7 +185,7 @@ export default function MentorHome() {
                     <div className="min-w-0">
                       <p className="font-semibold group-hover:text-brand-800">{c.course.title}</p>
                       <p className="text-sm text-ink-soft">
-                        {c.course.subject} · Grade {c.course.gradeLevel} · 1-on-1
+                        {c.course.subject} · {gradeLabel(c.course.gradeLevel)} · 1-on-1
                       </p>
                     </div>
                     <BookOpen className="size-5 shrink-0 text-brand-600" />
@@ -223,7 +224,7 @@ function StudentCard({ card }: { card: MentorStudentCard }) {
         <div className="min-w-0">
           <p className="font-semibold group-hover:text-brand-800">{student.displayName}</p>
           <p className="text-sm text-ink-soft">
-            {student.grade ? `Grade ${student.grade}` : 'Grade not set'} · @{student.username}
+            {levelText(student) || 'Grade not set'} · @{student.username}
           </p>
         </div>
         {card.submissionsToReview > 0 && <Badge tone="blue">{card.submissionsToReview} to review</Badge>}

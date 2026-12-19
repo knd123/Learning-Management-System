@@ -114,7 +114,7 @@ describe('round 3: 1-on-1 classes, feedback, sign-ups, parents, proctored quizze
 
     // A chemistry student signs up: the pending mentor must not be suggested.
     await new Client(h).post('/api/auth/signup', {
-      displayName: 'Liya Mekonnen', email: 'liya@example.org', schoolName: 'Wilson HS', city: 'Washington', state: 'DC', grade: 11,
+      displayName: 'Liya Mekonnen', email: 'liya@example.org', schoolName: 'Wilson HS', age: 14, city: 'Washington', state: 'DC', grade: 11,
       subjects: ['Chemistry'], hoursPerWeek: 1, availability: [{ weekday: 2, start: '16:00', end: '19:00' }], timezone: NY,
       parentName: 'Selam Mekonnen', parentPhone: '202-555-0100', parentEmail: 'selam@example.org', username: 'liya', password: 'liya-pass-1',
     }, 201);

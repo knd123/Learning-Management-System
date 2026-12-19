@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { useParams } from 'react-router';
 import type { StudentProgress } from '../../../shared/types.ts';
 import { ProgressView } from '../../components/ProgressView.tsx';
@@ -11,7 +12,7 @@ export default function MentorStudent() {
   if (error || !data) return <ErrorBox message={error || 'Could not load progress.'} onRetry={reload} />;
   return (
     <>
-      <PageHeader title={data.student.displayName} subtitle={`Progress${data.student.grade ? ` · Grade ${data.student.grade}` : ''}`} back={{ to: '/mentor', label: 'Dashboard' }} />
+      <PageHeader title={data.student.displayName} subtitle={`Progress${data.student.grade != null ? ` · ${gradeLabel(data.student.grade)}` : ''}`} back={{ to: '/mentor', label: 'Dashboard' }} />
       <ProgressView progress={data} />
     </>
   );

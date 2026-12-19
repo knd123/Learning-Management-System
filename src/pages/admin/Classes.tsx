@@ -1,3 +1,4 @@
+import { gradeLabel, gradeRange, gradeText } from '../../../shared/grades.ts';
 import { Pencil, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -49,7 +50,7 @@ export default function AdminClasses() {
                     {course.title}
                   </Link>
                   <p className="text-xs text-ink-muted">
-                    {course.subject} · Grade {course.gradeLevel} · 1-on-1
+                    {course.subject} · {gradeLabel(course.gradeLevel)} · 1-on-1
                   </p>
                 </td>
                 <td>{mentorName}</td>
@@ -148,9 +149,9 @@ function ClassForm({ course, onClose, onSaved }: { course: Course | null; onClos
           <Field label="Grade">
             {(id) => (
               <Select id={id} value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)}>
-                {Array.from({ length: 10 }, (_, i) => i + 3).map((g) => (
+                {gradeRange().map((g) => (
                   <option key={g} value={g}>
-                    Grade {g}
+                    {gradeLabel(g)}
                   </option>
                 ))}
               </Select>
@@ -186,7 +187,7 @@ function ClassForm({ course, onClose, onSaved }: { course: Course | null; onClos
               <label key={s.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-sand-50">
                 <input type="radio" name="class-student" checked={studentIds.includes(s.id)} onChange={() => setStudentIds([s.id])} className="size-4 accent-brand-700" />
                 <span className="flex-1">{s.displayName}</span>
-                <span className="text-xs text-ink-muted">Grade {s.grade}</span>
+                <span className="text-xs text-ink-muted">{gradeText(s.grade)}</span>
               </label>
             ))}
             {!studentList.length && <p className="px-2 py-1.5 text-sm text-ink-muted">No students found.</p>}

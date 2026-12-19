@@ -5,7 +5,7 @@ import { formatDigits, joinPhone, normalizePhone, phoneError, phoneProblem, spli
 import { Client, seedAdmin, startHarness, type Harness } from './helpers.ts';
 
 const NY = 'America/New_York';
-const intake = { schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9, subjects: ['Math'], subjectHours: { Math: 1 }, availability: [{ weekday: 1, start: '15:00', end: '20:00' }], timezone: NY };
+const intake = { schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9, subjects: ['Math'], subjectHours: { Math: 1 }, availability: [{ weekday: 1, start: '15:00', end: '20:00' }], timezone: NY };
 
 describe('parent phone numbers: a country code, then XXX-XXX-XXXX', () => {
   it('reads numbers however they were written', () => {

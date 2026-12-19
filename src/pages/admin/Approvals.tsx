@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { AlertTriangle, BadgeCheck, CheckCircle2, Coffee, GraduationCap, HeartHandshake, Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -293,14 +294,14 @@ function ParentRequestCard({ row, students, onDone }: { row: ParentRequestRow; s
           <li key={i} className="grid grid-cols-1 gap-3 rounded-xl border border-sand-200 p-3 sm:grid-cols-2 sm:items-center">
             <div>
               <p className="font-semibold">
-                “{c.name}”{c.grade ? ` · grade ${c.grade}` : ''}
+                “{c.name}”{c.grade != null ? ` · ${gradeLabel(c.grade)}` : ''}
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
                 <Badge tone={c.isSibling ? 'amber' : 'brand'}>{c.isSibling ? 'Sibling to sign up' : 'Student to follow'}</Badge>
                 {c.suggestedStudent ? (
                   <Badge tone="green">
                     Name matches {c.suggestedStudent.displayName}
-                    {c.suggestedStudent.grade ? ` (grade ${c.suggestedStudent.grade})` : ''}
+                    {c.suggestedStudent.grade != null ? ` (${gradeLabel(c.suggestedStudent.grade)})` : ''}
                   </Badge>
                 ) : (
                   !c.linkedStudentName && <Badge tone="gray">No profile with this exact name</Badge>
@@ -317,7 +318,7 @@ function ParentRequestCard({ row, students, onDone }: { row: ParentRequestRow; s
                     {students.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.displayName}
-                        {s.grade ? ` · grade ${s.grade}` : ''}
+                        {s.grade != null ? ` · ${gradeLabel(s.grade)}` : ''}
                         {s.schoolName ? ` · ${s.schoolName}` : ''}
                       </option>
                     ))}
@@ -378,7 +379,7 @@ function Rewards({ decided, onChange }: { decided: boolean; onChange(): void }) 
                 </div>
                 <p className="text-sm text-ink-soft">
                   Starbucks gift card · {courseTitle}
-                  {grade ? ` · grade ${grade}` : ''}
+                  {grade != null ? ` · ${gradeLabel(grade)}` : ''}
                 </p>
               </div>
             </div>

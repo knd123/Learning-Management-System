@@ -1,3 +1,4 @@
+import { gradeLabel, gradeText, levelText } from '../../shared/grades.ts';
 import crypto from 'node:crypto';
 import type { FindMentorView, MatchItemDetail, MatchRequestDetail, MentorRequestView, StudentRequestView, StudentSubjectStatus } from '../../shared/api.ts';
 import { DEFAULT_SUBJECT_HOURS, hoursBySubject, MAX_WEEKLY_HOURS, MIN_SUBJECT_HOURS } from '../../shared/hours.ts';
@@ -58,7 +59,7 @@ export function planSuggestions(
         id: `tentative-${item.id}`,
         title: item.subject,
         subject: item.subject,
-        gradeLevel: student.grade || 3,
+        gradeLevel: student.grade ?? 3,
         type: 'one_on_one',
         mentorId: pick.mentorId,
         studentIds: [student.id],
@@ -224,9 +225,9 @@ export async function approveMatchItem(deps: Deps, admin: UserRecord, request: M
   const now = deps.now();
   const course: Course = {
     id: crypto.randomUUID().slice(0, 12),
-    title: `${student.grade ? `Grade ${student.grade} ` : ''}${item.subject} — ${firstName(student.displayName)}`,
+    title: `${student.program === 'bright_start' ? 'Bright Start ' : student.grade !== undefined ? `${gradeLabel(student.grade)} ` : ''}${item.subject} — ${firstName(student.displayName)}`,
     subject: item.subject,
-    gradeLevel: student.grade || 3,
+    gradeLevel: student.grade ?? 3,
     type: 'one_on_one',
     mentorId: mentor.id,
     studentIds: [student.id],
@@ -392,7 +393,7 @@ async function announcePairing(deps: Deps, student: UserRecord, mentor: UserReco
 
   const paired = pairedNotice(mentor, course);
   await notify(deps, student.id, paired.title, paired.body, `/student/classes/${course.id}`);
-  await notify(deps, mentor.id, `New student: ${student.displayName}`, `${student.displayName} (grade ${student.grade ?? '—'}) for ${course.subject}, ${hours}.`, `/mentor/classes/${course.id}`);
+  await notify(deps, mentor.id, `New student: ${student.displayName}`, `${student.displayName} (${levelText(student) || 'grade not set'}) for ${course.subject}, ${hours}.`, `/mentor/classes/${course.id}`);
 
   if (student.email) {
     await sendEmail(deps, 'pairing', {
@@ -429,7 +430,7 @@ async function emailNewStudent(deps: Deps, student: UserRecord, mentor: UserReco
   const timesText = classTimes(course);
   const details: Array<[string, string | undefined]> = [
     ['Student', student.displayName],
-    ['Grade', student.grade ? String(student.grade) : undefined],
+    ...levelRows(student),
     ['School', student.schoolName],
     ['Location', placeText(student) || undefined],
     ['Subject', course.subject],
@@ -475,7 +476,7 @@ async function announceMentorChange(deps: Deps, student: UserRecord, previous: U
     if (!welcome) await notify(deps, previous.id, moved.title, moved.body, moved.link);
   }
 
-  await notify(deps, mentor.id, `New student: ${student.displayName}`, `${student.displayName} (grade ${student.grade ?? '—'}) for ${course.subject}, ${hoursText(course.weeklyHours)}.`, `/mentor/classes/${course.id}`);
+  await notify(deps, mentor.id, `New student: ${student.displayName}`, `${student.displayName} (${levelText(student) || 'grade not set'}) for ${course.subject}, ${hoursText(course.weeklyHours)}.`, `/mentor/classes/${course.id}`);
   await emailNewStudent(deps, student, mentor, course, settings);
 
   if (!emailFamily) return;
@@ -518,13 +519,22 @@ function subjectsWithHours(student: UserRecord): string | undefined {
   return student.subjects?.map((s) => (chosen.has(s.toLowerCase()) ? `${s} (${chosen.get(s.toLowerCase())} h/week)` : s)).join(', ') || undefined;
 }
 
+/** Program, grade and age rows for the team's and mentors' emails. */
+function levelRows(student: UserRecord): Array<[string, string | undefined]> {
+  return [
+    ['Program', student.program === 'bright_start' ? 'Bright Start (younger learners)' : undefined],
+    ['Grade', gradeText(student.grade)],
+    ['Age', student.age ? String(student.age) : undefined],
+  ];
+}
+
 function studentDetails(student: UserRecord): Array<[string, string | undefined]> {
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return [
     ['Full name', student.displayName],
     ['Username', student.username],
     ['Email', student.email],
-    ['Grade', student.grade ? String(student.grade) : undefined],
+    ...levelRows(student),
     ['School', student.schoolName],
     ['Location', placeText(student) || undefined],
     ['Subjects', subjectsWithHours(student)],
@@ -556,7 +566,7 @@ export async function emailAdminSubjectChange(deps: Deps, student: UserRecord, a
   const link = request ? `${deps.appUrl}/admin/matches/${request.id}` : `${deps.appUrl}/admin/matches`;
   const lines: Array<[string, string | undefined]> = [
     ['Student', student.displayName],
-    ['Grade', student.grade ? String(student.grade) : undefined],
+    ...levelRows(student),
     ['School', student.schoolName],
     ['Wants to add', added.join(', ') || undefined],
     ['Wants to drop', removed.join(', ') || undefined],
@@ -603,7 +613,7 @@ export async function applyHourChanges(deps: Deps, student: UserRecord, changes:
 
   const details: Array<[string, string | undefined]> = [
     ['Student', student.displayName],
-    ['Grade', student.grade ? String(student.grade) : undefined],
+    ...levelRows(student),
     ...started.map(({ course, change, mentor }): [string, string] => [
       course.subject,
       `${change.from} → ${change.to} h/week requested. Class with ${mentor?.displayName || 'its mentor'}${course.weeklyHours ? `, now ${course.weeklyHours} h/week` : ''}.`,
@@ -721,7 +731,7 @@ export async function requestMentor(deps: Deps, student: UserRecord, input: { me
   const link = `${deps.appUrl}/admin/matches/${request!.id}`;
   const details: Array<[string, string | undefined]> = [
     ['Student', updated.displayName],
-    ['Grade', updated.grade ? String(updated.grade) : undefined],
+    ...levelRows(updated),
     ['Subject', `${subject} (${item.hoursPerWeek} h/week)${onProfile ? '' : ', newly added to their profile'}`],
     ['Asked for', mentor.displayName],
   ];

@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import clsx from 'clsx';
 import { AlertTriangle, CheckCircle2, Pencil, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -80,7 +81,9 @@ export default function AdminMatch() {
             <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
               {(
                 [
-                  ['Grade', student.grade ? `Grade ${student.grade}` : undefined],
+                  ['Program', student.program === 'bright_start' ? 'Bright Start (ages 3–8)' : undefined],
+                  ['Grade', student.grade != null ? `${gradeLabel(student.grade)}` : undefined],
+                  ['Age', student.age ? String(student.age) : undefined],
                   ['School', student.schoolName],
                   ['Location', placeText(student)],
                   ['Email', student.email],

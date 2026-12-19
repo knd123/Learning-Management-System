@@ -1,3 +1,4 @@
+import { gradeLabel, gradeRange, gradeText, MAX_AGE, MIN_AGE, PROGRAMS, type StudentProgram } from '../../../shared/grades.ts';
 import { Copy, KeyRound, Mail, MailCheck, Pencil, Plus, Search, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PendingStudentSetup, PublicConfig } from '../../../shared/api.ts';
@@ -84,7 +85,7 @@ export default function AdminUsers() {
               <th>Username</th>
               {role === 'student' ? (
                 <>
-                  <th>Grade</th>
+                  <th>Program & grade</th>
                   <th>Parent email</th>
                 </>
               ) : role === 'parent' ? (
@@ -117,7 +118,11 @@ export default function AdminUsers() {
                 <td className="text-ink-soft">@{u.username}</td>
                 {role === 'student' ? (
                   <>
-                    <td>{u.grade}</td>
+                    <td className="whitespace-nowrap">
+                      {u.program === 'bright_start' && <Badge tone="blue">Bright Start</Badge>}
+                      <span className="block">{gradeText(u.grade)}</span>
+                      {u.age ? <span className="block text-xs text-ink-muted">Age {u.age}</span> : null}
+                    </td>
                     <td className="text-ink-soft">{u.parentEmails?.join(', ') || <Badge tone="amber">Missing</Badge>}</td>
                   </>
                 ) : role === 'parent' ? (
@@ -343,7 +348,9 @@ export function UserForm({ role, user, onClose, onSaved }: { role: Role; user: P
   const [email, setEmail] = useState(user?.email || '');
   const [timezone, setTimezone] = useState(user?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [password, setPassword] = useState('');
-  const [grade, setGrade] = useState(String(user?.grade || 5));
+  const [grade, setGrade] = useState(String(user?.grade ?? 5));
+  const [program, setProgram] = useState<StudentProgram>(user?.program || 'tutoring');
+  const [age, setAge] = useState(user?.age ? String(user.age) : '');
   const [schoolName, setSchoolName] = useState(user?.schoolName || '');
   const [city, setCity] = useState(user?.city || '');
   const [state, setState] = useState(user?.state || '');
@@ -389,9 +396,9 @@ export function UserForm({ role, user, onClose, onSaved }: { role: Role; user: P
     if (role !== 'admin' && (country || user?.country)) body.country = country;
     if (role !== 'student' || email) body.email = email;
     if (quick) {
-      Object.assign(body, { grade: Number(grade), createMatchRequest: false, sendSetupLink: sendSetupLink && Boolean(email) });
+      Object.assign(body, { program, grade: Number(grade), ...(age ? { age: Number(age) } : {}), createMatchRequest: false, sendSetupLink: sendSetupLink && Boolean(email) });
     } else if (role === 'student') {
-      Object.assign(body, { grade: Number(grade), schoolName, city, state, subjects, availability, notes, googleEmail });
+      Object.assign(body, { program, grade: Number(grade), ...(age ? { age: Number(age) } : {}), schoolName, city, state, subjects, availability, notes, googleEmail });
       if (sendParents) Object.assign(body, { parents, parentEmails: otherEmails });
       if (subjects.length) body.subjectHours = Object.fromEntries(subjects.map((s) => [s, subjectHours[s] ?? DEFAULT_SUBJECT_HOURS]));
       if (!user) body.createMatchRequest = queueForPairing;
@@ -413,11 +420,22 @@ export function UserForm({ role, user, onClose, onSaved }: { role: Role; user: P
     }
   };
 
+  const programSelect = (id: string) => (
+    <Select id={id} value={program} onChange={(e) => setProgram(e.target.value as StudentProgram)}>
+      {(Object.keys(PROGRAMS) as StudentProgram[]).map((p) => (
+        <option key={p} value={p}>
+          {PROGRAMS[p].label}
+        </option>
+      ))}
+    </Select>
+  );
+  const ageInput = (id: string) => <Input id={id} type="number" min={MIN_AGE} max={MAX_AGE} step={1} value={age} onChange={(e) => setAge(e.target.value)} />;
+
   const gradeSelect = (id: string, value: string, set: (v: string) => void) => (
     <Select id={id} value={value} onChange={(e) => set(e.target.value)}>
-      {Array.from({ length: 10 }, (_, i) => i + 3).map((g) => (
+      {gradeRange().map((g) => (
         <option key={g} value={g}>
-          Grade {g}
+          {gradeLabel(g)}
         </option>
       ))}
     </Select>
@@ -480,9 +498,11 @@ export function UserForm({ role, user, onClose, onSaved }: { role: Role; user: P
         </div>
         {quick && (
           <>
-            <Field label="Grade" className="max-w-xs">
-              {(id) => gradeSelect(id, grade, setGrade)}
-            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field label="Program">{(id) => programSelect(id)}</Field>
+              <Field label="Grade">{(id) => gradeSelect(id, grade, setGrade)}</Field>
+              <Field label="Age (optional)">{(id) => ageInput(id)}</Field>
+            </div>
             <Checkbox
               label="Email a link to choose a password and finish the profile"
               hint={email ? `Sent to ${email}. It works for 7 days.` : 'Add the student email above to send it.'}
@@ -495,6 +515,8 @@ export function UserForm({ role, user, onClose, onSaved }: { role: Role; user: P
           <>
             <hr className="border-sand-200" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Program">{(id) => programSelect(id)}</Field>
+              <Field label="Age (optional)">{(id) => ageInput(id)}</Field>
               <Field label="Grade">{(id) => gradeSelect(id, grade, setGrade)}</Field>
               <Field label="School name">{(id) => <Input id={id} value={schoolName} onChange={(e) => setSchoolName(e.target.value)} />}</Field>
               <Field label="City">{(id) => <Input id={id} value={city} onChange={(e) => setCity(e.target.value)} />}</Field>
@@ -561,7 +583,7 @@ export function UserForm({ role, user, onClose, onSaved }: { role: Role; user: P
                         className="size-4 accent-brand-700"
                       />
                       <span className="flex-1">{s.displayName}</span>
-                      <span className="text-xs text-ink-muted">{s.grade ? `Grade ${s.grade}` : ''}</span>
+                      <span className="text-xs text-ink-muted">{s.grade != null ? `${gradeLabel(s.grade)}` : ''}</span>
                     </label>
                   ))}
                 {!students.data?.length && <p className="px-2 py-1.5 text-sm text-ink-muted">No students yet.</p>}

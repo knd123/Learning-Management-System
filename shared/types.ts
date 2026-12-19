@@ -1,3 +1,4 @@
+import type { StudentProgram } from './grades.ts';
 // Types shared by the API server and the React client.
 
 export type Role = 'student' | 'parent' | 'mentor' | 'admin';
@@ -42,7 +43,13 @@ export interface PublicUser {
   /** Weekly availability (students and mentors), in `timezone`. */
   availability?: AvailabilityWindow[];
   // Student-only fields
+  /** Pre-K is -1, Kindergarten 0 (see shared/grades.ts). */
   grade?: number;
+  /** Bright Start for younger children; absent means 1-on-1 tutoring (grades 3–12). */
+  program?: StudentProgram;
+  /** Age in years, as given at sign-up or last profile change (ageGivenAt). */
+  age?: number;
+  ageGivenAt?: string;
   schoolName?: string;
   city?: string;
   state?: string;

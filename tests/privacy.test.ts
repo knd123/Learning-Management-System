@@ -47,7 +47,7 @@ describe('privacy: mentors and families never see each other’s contact details
 
     student = new Client(h);
     nahom = (await student.post<{ user: PublicUser }>('/api/auth/signup', {
-      displayName: 'Nahom Tadesse', email: STUDENT.email, schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9,
+      displayName: 'Nahom Tadesse', email: STUDENT.email, schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9,
       subjects: ['Math'], subjectHours: { Math: 1 }, availability: week, timezone: NY, notes: 'Prefers worked examples.',
       parents: PARENTS, username: 'nahom', password: 'nahom-pass-1',
     }, 201)).user;

@@ -23,7 +23,7 @@ describe('the Abugida team sign-in form', () => {
     await admin.post('/api/admin/users', { role: 'mentor', username: 'sara', password: 'mentor-pass-1', displayName: 'Sara Bekele', email: 'sara@example.org', subjects: ['Math'], availability: week, timezone: NY }, 201);
     await admin.post('/api/admin/users', { role: 'parent', username: 'tigist', password: 'parent-pass-1', displayName: 'Tigist Tadesse', email: 'tigist@example.com', timezone: NY }, 201);
     await new Client(h).post('/api/auth/signup', {
-      displayName: 'Nahom Tadesse', email: 'nahom@example.com', schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9,
+      displayName: 'Nahom Tadesse', email: 'nahom@example.com', schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9,
       subjects: ['Math'], subjectHours: { Math: 1 }, availability: week, timezone: NY,
       parentName: 'Tigist Tadesse', parentPhone: '+1 202 555 0100', parentEmail: 'tigist@example.com', username: 'nahom', password: 'nahom-pass-1',
     }, 201);

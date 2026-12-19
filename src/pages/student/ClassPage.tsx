@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { Link, useParams } from 'react-router';
 import type { StudentCourseDetail } from '../../../shared/api.ts';
 import { AttachmentLink } from '../../components/Attachments.tsx';
@@ -19,7 +20,7 @@ export default function StudentClass() {
 
   return (
     <>
-      <PageHeader title={course.title} subtitle={`${course.subject} · Grade ${course.gradeLevel} · with ${course.mentorName}`} back={{ to: '/student', label: 'Home' }} />
+      <PageHeader title={course.title} subtitle={`${course.subject} · ${gradeLabel(course.gradeLevel)} · with ${course.mentorName}`} back={{ to: '/student', label: 'Home' }} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           <section>

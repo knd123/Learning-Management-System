@@ -1,3 +1,4 @@
+import { HIGHEST_GRADE, LOWEST_GRADE } from '../../shared/grades.ts';
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { PublicConfig, ResetLinkInfo } from '../../shared/api.ts';
@@ -309,7 +310,7 @@ export function authRoutes(deps: Deps, upload: Upload): Router {
       const studentName = str(body.studentName, "Student's full name", { required: true, max: 100 });
       const siblings = (Array.isArray(body.siblings) ? body.siblings : []).slice(0, 8).map((s: { name?: unknown; grade?: unknown }) => ({
         name: str(s?.name, "Sibling's full name", { required: true, max: 100 }),
-        grade: num(s?.grade, 'Sibling grade', { min: 1, max: 12 }),
+        grade: num(s?.grade, 'Sibling grade', { min: LOWEST_GRADE, max: HIGHEST_GRADE }),
       }));
       user.linkedStudentIds = [];
       countSignup(req);

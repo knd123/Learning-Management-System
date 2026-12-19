@@ -131,7 +131,7 @@ export default function LoginPage() {
           <Brand onDark />
         </div>
         <div className="relative max-w-md">
-          <p className="inline-flex rounded-full bg-sun px-3 py-1 text-sm font-bold text-brand-900">Grades 3–12</p>
+          <p className="inline-flex rounded-full bg-sun px-3 py-1 text-sm font-bold text-brand-900">Grades 3–12 · Bright Start for ages 3–8</p>
           <h1 className="mt-4 text-4xl font-bold leading-tight">STEM lessons with a mentor of your own.</h1>
           <ul className="mt-8 flex flex-col gap-5">
             {OFFER.map((o) => (
@@ -163,7 +163,7 @@ export default function LoginPage() {
               ))}
               <li className="inline-flex items-center gap-1.5 rounded-full bg-sun px-2.5 py-1 text-xs font-bold text-ink">
                 <School className="size-3.5" aria-hidden />
-                Grades 3–12
+                Grades 3–12 · Ages 3–8
               </li>
             </ul>
           </div>

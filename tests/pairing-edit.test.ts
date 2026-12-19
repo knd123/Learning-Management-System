@@ -45,7 +45,7 @@ describe('the team correcting a pairing made by mistake', () => {
     basliel = await mentor('basliel', 'Basliel Gizaw');
     hanna = await mentor('hanna', 'Hanna Tesfaye');
     nathan = (await new Client(h).post<{ user: PublicUser }>('/api/auth/signup', {
-      displayName: 'Nathan Negash', email: 'nathan@example.com', schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 10,
+      displayName: 'Nathan Negash', email: 'nathan@example.com', schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 10,
       subjects: ['English'], subjectHours: { English: 1 }, availability: week, timezone: NY,
       parents: [{ name: 'Meron Negash', email: 'meron@example.com', phone: '+1 202 555 0123' }], username: 'nathan', password: 'nathan-pass-1',
     }, 201)).user;

@@ -1,3 +1,4 @@
+import { HIGHEST_GRADE, LOWEST_GRADE } from '../../shared/grades.ts';
 import { homeworkOnTime } from '../../shared/classes.ts';
 import crypto from 'node:crypto';
 import { Router } from 'express';
@@ -281,7 +282,7 @@ export function adminRoutes(deps: Deps): Router {
     const out: Partial<Course> = {};
     if (!existing || body.title !== undefined) out.title = str(body.title, 'Class name', { required: true, max: 120 });
     if (!existing || body.subject !== undefined) out.subject = str(body.subject, 'Subject', { required: true, max: 80 });
-    if (!existing || body.gradeLevel !== undefined) out.gradeLevel = num(body.gradeLevel, 'Grade', { min: 3, max: 12, required: true });
+    if (!existing || body.gradeLevel !== undefined) out.gradeLevel = num(body.gradeLevel, 'Grade', { min: LOWEST_GRADE, max: HIGHEST_GRADE, required: true });
     // Every class at Abugida is 1-on-1.
     out.type = 'one_on_one';
     if (!existing || body.mentorId !== undefined) {

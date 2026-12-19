@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { CheckCircle2, Hourglass, Users } from 'lucide-react';
 import { useState } from 'react';
 import type { FindMentorView, MentorListing, StudentSubjectStatus } from '../../../shared/api.ts';
@@ -10,7 +11,7 @@ import { useApi } from '../../lib/useApi.ts';
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-const gradesLabel = (m: MentorListing) => (m.minGrade || m.maxGrade ? `Grades ${m.minGrade ?? 3}–${m.maxGrade ?? 12}` : 'All grades');
+const gradesLabel = (m: MentorListing) => (m.minGrade !== undefined || m.maxGrade !== undefined ? `${gradeLabel(m.minGrade ?? 3)} to ${gradeLabel(m.maxGrade ?? 12)}` : 'All grades');
 
 /** "Find a mentor": students see what each mentor teaches and ask for one. The team approves every pairing. */
 export default function StudentMentorsPage() {

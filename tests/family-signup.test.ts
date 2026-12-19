@@ -6,7 +6,7 @@ import { Client, seedAdmin, startHarness, type Harness } from './helpers.ts';
 
 const NY = 'America/New_York';
 const week = [{ weekday: 1, start: '15:00', end: '20:00' }];
-const intake = { schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9, subjects: ['Math'], subjectHours: { Math: 1 }, availability: week, timezone: NY };
+const intake = { schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9, subjects: ['Math'], subjectHours: { Math: 1 }, availability: week, timezone: NY };
 const tigist = { name: 'Tigist Tadesse', email: 'tigist@example.com', phone: '+1-202-555-0100' };
 const hanna = { name: 'Hanna Tesfaye', email: 'hanna@example.org', phone: '+1-202-555-0101' };
 

@@ -34,7 +34,7 @@ describe('warning the team about class time clashes', () => {
       }, 201)).user;
     const student = async (username: string, displayName: string) =>
       (await new Client(h).post<{ user: PublicUser }>('/api/auth/signup', {
-        displayName, email: `${username}@example.com`, schoolName: 'Wilson High School', city: 'Washington', state: 'DC', grade: 9,
+        displayName, email: `${username}@example.com`, schoolName: 'Wilson High School', age: 14, city: 'Washington', state: 'DC', grade: 9,
         subjects: ['English', 'Math'], subjectHours: { English: 1, Math: 1 }, availability: week, timezone: NY,
         parents: [{ name: 'Parent', email: `${username}.parent@example.com`, phone: '+1 202 555 0123' }], username, password: `${username}-pass-1`,
       }, 201)).user;

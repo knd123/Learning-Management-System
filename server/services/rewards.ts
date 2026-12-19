@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../shared/grades.ts';
 import type { Course, ProctoringSummary, Quiz, QuizAttempt, RewardRequest } from '../../shared/types.ts';
 import type { UserRecord } from '../auth.ts';
 import { C } from '../db/store.ts';
@@ -72,7 +73,7 @@ export async function checkReward(deps: Deps, attempt: QuizAttempt): Promise<Rew
 
   const link = `${deps.appUrl}/admin/approvals?tab=rewards`;
   const details: Array<[string, string | undefined]> = [
-    ['Student', `${student.displayName}${student.grade ? ` (grade ${student.grade})` : ''}`],
+    ['Student', `${student.displayName}${student.grade !== undefined ? ` (${gradeLabel(student.grade)})` : ''}`],
     ['Class', course.title],
     ...run.map((a): [string, string] => [monthLabel(a.month), `${a.score}%`]),
     ['Proctoring flags', reward.integrityFlags ? `${reward.integrityFlags} — review before approving` : 'None'],

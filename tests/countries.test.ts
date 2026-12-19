@@ -60,7 +60,7 @@ describe('countries', () => {
   });
 
   it('asks every student for their country, and only for a state where addresses have one', () => {
-    const base = { schoolName: 'Bole School', city: 'Addis Ababa', subjects: ['Math'], availability: week, parents: [{ name: 'A', email: 'a@example.com', phone: '+251-911-234-567' }] };
+    const base = { schoolName: 'Bole School', age: 14, city: 'Addis Ababa', subjects: ['Math'], availability: week, parents: [{ name: 'A', email: 'a@example.com', phone: '+251-911-234-567' }] };
     assert.deepEqual(missingStudentDetails({ ...base, country: 'ET' }), []);
     assert.deepEqual(missingStudentDetails(base), ['country', 'city and state'], 'no country yet: it is asked, and the state as before');
     assert.deepEqual(missingStudentDetails({ ...base, country: 'CA' }), ['city and province or territory']);
@@ -71,7 +71,7 @@ describe('countries', () => {
 describe('students, parents and mentors outside the US', () => {
   let h: Harness;
   let admin: Client;
-  const intake = { schoolName: 'Bole International School', grade: 9, subjects: ['Math'], subjectHours: { Math: 1 }, availability: week, timezone: ADDIS };
+  const intake = { schoolName: 'Bole International School', age: 14, grade: 9, subjects: ['Math'], subjectHours: { Math: 1 }, availability: week, timezone: ADDIS };
   const parent = { name: 'Selam Bekele', email: 'selam@example.com', phone: '+251-911-234-567' };
   const signup = (body: Record<string, unknown>, expect: number) =>
     new Client(h).post<{ user: PublicUser; error: string }>('/api/auth/signup', { ...intake, parents: [parent], password: `${body.username}-pass-1`, ...body }, expect);

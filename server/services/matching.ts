@@ -1,3 +1,4 @@
+import { gradeLabel, gradeText } from '../../shared/grades.ts';
 import type { MentorCandidate } from '../../shared/api.ts';
 import type { AvailabilityWindow, Course, ScheduleSlot } from '../../shared/types.ts';
 import { addDaysYmd, ONE_DAY, weekdayOfYmd, ymdInZone, zonedParts, zonedTimeToUtc } from '../../shared/time.ts';
@@ -201,7 +202,7 @@ export function rankMentors(input: RankInput): MentorCandidate[] {
     score += capacity > 0 ? (Math.max(0, remaining) / capacity) * 10 : 0;
 
     const reasons: string[] = [];
-    reasons.push(gradeFit ? `Teaches grade ${student.grade ?? '—'}` : `Usually teaches grades ${mentor.minGrade ?? '?'}–${mentor.maxGrade ?? '?'}`);
+    reasons.push(gradeFit ? `Teaches ${gradeText(student.grade) ?? 'any grade'}` : `Usually teaches ${gradeLabel(mentor.minGrade ?? 3)} to ${gradeLabel(mentor.maxGrade ?? 12)}`);
     reasons.push(hasAvailability ? (overlapHours > 0 ? `${overlapHours}h/week of shared free time` : 'No shared free time') : 'Has not set availability');
     reasons.push(capacity ? `${Math.max(0, remaining)}h of ${capacity}h weekly capacity free` : 'No weekly capacity set');
     if (alsoTeaches.length) reasons.push(`Also teaches ${alsoTeaches.join(', ')}`);

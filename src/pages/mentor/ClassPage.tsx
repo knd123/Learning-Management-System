@@ -1,3 +1,4 @@
+import { gradeLabel, levelText } from '../../../shared/grades.ts';
 import { BarChart3, History, Link2, Plus, Sparkles } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -29,7 +30,7 @@ export default function MentorClass() {
     <>
       <PageHeader
         title={course.title}
-        subtitle={`${course.subject} · Grade ${course.gradeLevel} · 1-on-1 · Mentor: ${data.mentorName}`}
+        subtitle={`${course.subject} · ${gradeLabel(course.gradeLevel)} · 1-on-1 · Mentor: ${data.mentorName}`}
         back={{ to: '/mentor', label: 'Dashboard' }}
       />
       <Tabs
@@ -119,7 +120,7 @@ function Overview({ data, onSaved }: { data: MentorCourseDetail; onSaved(): void
                   <p className="font-semibold">{s.displayName}</p>
                   <p className="text-sm text-ink-soft">
                     @{s.username}
-                    {s.grade && ` · Grade ${s.grade}`}
+                    {levelText(s) && ` · ${levelText(s)}`}
                     {s.schoolName && ` · ${s.schoolName}`}
                   </p>
                   {s.notes && <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900">Note from the family: {s.notes}</p>}

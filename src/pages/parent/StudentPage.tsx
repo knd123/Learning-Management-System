@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import clsx from 'clsx';
 import { ClipboardList, FileText, Sparkles, Video } from 'lucide-react';
 import { useState } from 'react';
@@ -44,7 +45,7 @@ export default function ParentStudentPage() {
       <PageHeader
         back={{ to: '/parent', label: 'My children' }}
         title={s.displayName}
-        subtitle={[s.grade ? `Grade ${s.grade}` : null, s.schoolName, summary.classes.map((c) => `${c.subject} with ${c.mentorName}`).join(' · ')].filter(Boolean).join(' · ')}
+        subtitle={[s.grade != null ? `${gradeLabel(s.grade)}` : null, s.schoolName, summary.classes.map((c) => `${c.subject} with ${c.mentorName}`).join(' · ')].filter(Boolean).join(' · ')}
       />
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">

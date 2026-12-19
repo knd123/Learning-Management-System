@@ -1,3 +1,4 @@
+import { ageProblem, HIGHEST_GRADE, LOWEST_GRADE, programGradeProblem } from '../../shared/grades.ts';
 import { hoursBySubject, isQuarterHours, MAX_WEEKLY_HOURS, MIN_SUBJECT_HOURS } from '../../shared/hours.ts';
 import { accountDigits, bankAccountProblem, BANKS } from '../../shared/profile.ts';
 import type { AvailabilityWindow, BankAccounts, ParentContact, Role } from '../../shared/types.ts';
@@ -175,8 +176,30 @@ export function applyProfile(target: Partial<UserRecord>, body: Record<string, u
   if (role === 'parent' && has('phone')) target.phone = parseParentPhone(body.phone, 'Phone number', req);
 
   if (role === 'student') {
-    if (has('grade')) target.grade = num(body.grade, 'Grade', { min: 3, max: 12, required: true });
-    if (has('schoolName')) target.schoolName = str(body.schoolName, 'School name', { required: req, max: 150 }) || undefined;
+    if (has('grade')) target.grade = num(body.grade, 'Grade', { min: LOWEST_GRADE, max: HIGHEST_GRADE, required: true });
+    if (body.program !== undefined) {
+      if (body.program !== 'tutoring' && body.program !== 'bright_start') throw badRequest('Choose 1-on-1 tutoring or Bright Start.');
+      target.program = body.program;
+    }
+    if (req && !target.program) target.program = 'tutoring';
+    if (has('age')) {
+      const age = num(body.age, 'Age', { required: req });
+      if (age !== undefined) {
+        const problem = ageProblem(age);
+        if (problem) throw badRequest(problem);
+        if (age !== opts.current?.age) target.ageGivenAt = new Date().toISOString();
+        target.age = age;
+      }
+    }
+    // Families must pick the program that fits the child's age and grade; the team can still place a student anywhere.
+    const program = target.program ?? opts.current?.program ?? 'tutoring';
+    if (!opts.admin && (target.program !== undefined || target.grade !== undefined || target.age !== undefined)) {
+      const grade = target.grade ?? opts.current?.grade;
+      const age = target.age ?? opts.current?.age;
+      const problem = (grade !== undefined ? programGradeProblem(program, grade) : undefined) || (age !== undefined ? ageProblem(age, program) : undefined);
+      if (problem) throw badRequest(problem);
+    }
+    if (has('schoolName')) target.schoolName = str(body.schoolName, 'School name', { required: req && target.program !== 'bright_start', max: 150 }) || undefined;
     if (has('city')) target.city = str(body.city, 'City', { required: req, max: 80 }) || undefined;
     if (has('state')) {
       // "State" in the US, "Province or territory" in Canada, optional where addresses have no such part.
@@ -217,8 +240,8 @@ export function applyProfile(target: Partial<UserRecord>, body: Record<string, u
   }
 
   if (role === 'mentor') {
-    if (body.minGrade !== undefined) target.minGrade = num(body.minGrade, 'Lowest grade', { min: 3, max: 12 });
-    if (body.maxGrade !== undefined) target.maxGrade = num(body.maxGrade, 'Highest grade', { min: 3, max: 12 });
+    if (body.minGrade !== undefined) target.minGrade = num(body.minGrade, 'Lowest grade', { min: LOWEST_GRADE, max: HIGHEST_GRADE });
+    if (body.maxGrade !== undefined) target.maxGrade = num(body.maxGrade, 'Highest grade', { min: LOWEST_GRADE, max: HIGHEST_GRADE });
     if (has('weeklyCapacityHours')) target.weeklyCapacityHours = num(body.weeklyCapacityHours, 'Hours per week you can teach', { min: req ? 0.5 : 0, max: 80, required: req });
     if (has('academicLevel')) target.academicLevel = str(body.academicLevel, 'Academic level', { required: req, max: 120 }) || undefined;
     if (has('alternatePhone')) target.alternatePhone = parsePhone(body.alternatePhone, 'Alternate phone number', req);

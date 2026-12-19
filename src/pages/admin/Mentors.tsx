@@ -1,3 +1,4 @@
+import { gradeLabel, gradeRange } from '../../../shared/grades.ts';
 import { Pencil, Plus, Star, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { useMemo, useState } from 'react';
@@ -68,9 +69,9 @@ export default function AdminMentors() {
         </Select>
         <Select value={grade} onChange={(e) => setGrade(e.target.value)} className="w-40" aria-label="Filter by grade">
           <option value="">All grades</option>
-          {Array.from({ length: 10 }, (_, i) => i + 3).map((g) => (
+          {gradeRange().map((g) => (
             <option key={g} value={g}>
-              Grade {g}
+              {gradeLabel(g)}
             </option>
           ))}
         </Select>
@@ -119,7 +120,7 @@ export default function AdminMentors() {
                     {mentor.subjects?.length ? mentor.subjects.map((s) => <Badge key={s} tone="brand">{s}</Badge>) : <Badge tone="amber">None set</Badge>}
                   </div>
                 </td>
-                <td className="whitespace-nowrap">{mentor.minGrade !== undefined || mentor.maxGrade !== undefined ? `${mentor.minGrade ?? 3}–${mentor.maxGrade ?? 12}` : 'Any'}</td>
+                <td className="whitespace-nowrap">{mentor.minGrade !== undefined || mentor.maxGrade !== undefined ? `${gradeLabel(mentor.minGrade ?? 3)} to ${gradeLabel(mentor.maxGrade ?? 12)}` : 'Any'}</td>
                 <td>
                   <AvailabilityDays windows={mentor.availability} />
                   <p className="mt-1 max-w-64 text-xs text-ink-muted">{availabilityText(mentor.availability)}</p>

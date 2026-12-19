@@ -1,3 +1,4 @@
+import type { StudentProgram } from './grades.ts';
 // Response shapes of the REST API, shared by server and client.
 import type { MentorReportReview, ReportMetrics, ReportNarrative, ParentReportStatus } from './types.ts';
 import type { AppNotification, Attachment, AttendanceMark, ClassSession, ClassType, ClientAgreement, Course, Curriculum, CurriculumWindow, EmailLog, Homework, LastHomeworkStatus, MatchItem, MatchRequest, MentorAgreement, ParentLinkRequest, ParentReport, PrepaidClasses, PublicUser, Quiz, QuizAttempt, QuizStatus, RewardRequest, Role, ScheduleSlot, SessionReport, Settings, Submission } from './types.ts';
@@ -340,6 +341,8 @@ export interface RosterStudent {
   displayName: string;
   username: string;
   grade?: number;
+  program?: StudentProgram;
+  age?: number;
   schoolName?: string;
   /** Special needs or other notes from the family. */
   notes?: string;

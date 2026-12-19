@@ -1,3 +1,4 @@
+import { gradeLabel } from '../../../shared/grades.ts';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { PublicConfig } from '../../../shared/api.ts';
@@ -86,7 +87,7 @@ export function AssignMentor({ student: fixedStudent, mentor: fixedMentor, onClo
                 .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.displayName}
-                    {s.grade ? ` · Grade ${s.grade}` : ''}
+                    {s.grade != null ? ` · ${gradeLabel(s.grade)}` : ''}
                   </option>
                 ))}
             </Select>

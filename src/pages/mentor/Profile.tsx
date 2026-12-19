@@ -1,3 +1,4 @@
+import { gradeLabel, gradeRange } from '../../../shared/grades.ts';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MentorProfile } from '../../../shared/api.ts';
 import { bankAccountProblem, BANKS, CV_ACCEPT, cvProblem, MAX_CV_MB, MAX_PHOTO_MB, PHOTO_ACCEPT, photoProblem } from '../../../shared/profile.ts';
@@ -12,7 +13,7 @@ import { api, errorMessage, fileUrl } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useApi } from '../../lib/useApi.ts';
 
-const GRADES = Array.from({ length: 10 }, (_, i) => i + 3);
+const GRADES = gradeRange();
 
 export default function MentorProfilePage() {
   const toast = useToast();
@@ -81,7 +82,7 @@ export default function MentorProfilePage() {
                 <Select id={id} value={minGrade} onChange={(e) => setMinGrade(e.target.value)}>
                   {GRADES.map((g) => (
                     <option key={g} value={g}>
-                      Grade {g}
+                      {gradeLabel(g)}
                     </option>
                   ))}
                 </Select>
@@ -92,7 +93,7 @@ export default function MentorProfilePage() {
                 <Select id={id} value={maxGrade} onChange={(e) => setMaxGrade(e.target.value)}>
                   {GRADES.map((g) => (
                     <option key={g} value={g}>
-                      Grade {g}
+                      {gradeLabel(g)}
                     </option>
                   ))}
                 </Select>

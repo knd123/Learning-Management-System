@@ -85,7 +85,7 @@ describe('student sign-up and mentor pairing', () => {
   const signup = {
     displayName: 'Kalkidan Bekele',
     email: 'kalkidan@example.com',
-    schoolName: 'Lincoln High School',
+    schoolName: 'Lincoln High School', age: 14,
     city: 'Columbus',
     state: 'OH',
     grade: 10,
@@ -287,7 +287,7 @@ describe('hours per subject', () => {
   const base = {
     displayName: 'Nahom Tadesse',
     email: 'nahom@example.com',
-    schoolName: 'Wilson High School',
+    schoolName: 'Wilson High School', age: 14,
     city: 'Washington',
     state: 'DC',
     grade: 9,
