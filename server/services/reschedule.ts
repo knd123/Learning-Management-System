@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { MentorRescheduleView, RescheduleSummary, SessionView } from '../../shared/api.ts';
+import type { AdminTimeChange, MentorRescheduleView, RescheduleSummary, SessionView } from '../../shared/api.ts';
 import { RESCHEDULE_MAX_DAYS, RESCHEDULE_MAX_PROPOSALS, RESCHEDULE_MIN_LEAD_HOURS, RESCHEDULE_NOTICE_HOURS } from '../../shared/classes.ts';
 import { localInputToUtc, ONE_DAY, ONE_HOUR, whenIn } from '../../shared/time.ts';
 import type { ClassSession, Course, RescheduleRequest } from '../../shared/types.ts';
@@ -172,7 +172,7 @@ export async function proposeNewTime(
 
   const settings = await getSettings(deps.store);
   const lastRound = round >= RESCHEDULE_MAX_PROPOSALS ? ' This is the last proposal for this class.' : '';
-  await notifyAdmins(deps, `Reschedule request: ${p.course.title}`, `${requesterName} proposed moving the ${when(p.session.startAt, settings.timezone)} class to ${when(request.proposedStartAt, settings.timezone)}.`, `/mentor/sessions/${encodeURIComponent(sessionId)}`);
+  await notifyAdmins(deps, `Reschedule request: ${p.course.title}`, `${requesterName} proposed moving the ${when(p.session.startAt, settings.timezone)} class to ${when(request.proposedStartAt, settings.timezone)}.${note ? ` “${note}”` : ''} Waiting for ${side === 'family' ? p.mentor?.displayName || 'the mentor' : 'the family'} to answer.`, `/mentor/sessions/${encodeURIComponent(sessionId)}`);
   if (side === 'family') {
     await tellMentor(deps, p, (tz) => ({
       title: `Reschedule request: ${p.course.title}`,
@@ -268,6 +268,7 @@ export async function answerProposal(
     await notifyAdmins(deps, `Class moved: ${p.course.title}`, `${deciderName} accepted ${request.requesterName}'s proposal. The ${when(request.originalStartAt, settings.timezone)} class is now ${when(request.proposedStartAt, settings.timezone)}.`, `/mentor/sessions/${encodeURIComponent(p.session.id)}`);
   } else {
     const quoted = note ? ` “${note}”` : '';
+    await notifyAdmins(deps, `New time declined: ${p.course.title}`, `${deciderName} declined ${request.requesterName}'s proposal to move the class to ${when(request.proposedStartAt, settings.timezone)}. It stays at ${when(p.session.startAt, settings.timezone)}.${quoted}`, `/mentor/sessions/${encodeURIComponent(p.session.id)}`);
     const counterLine = counterWanted ? ` ${firstName(deciderName)} proposed another time instead.` : '';
     if (askedSide === 'mentor') {
       await tellMentor(deps, p, (mentorTz) => ({
@@ -298,6 +299,46 @@ export async function answerProposal(
   }
   const counter = counterWanted ? await proposeNewTime(deps, decider, p.session.id, { proposedStartAt: counterAt, note: input.note }) : undefined;
   return { request: decided, counter };
+}
+
+const TIME_CHANGES_DAYS = 14;
+const TIME_CHANGES_SHOWN = 10;
+
+/**
+ * New class times proposed by mentors and families, for the team's dashboard: every one still waiting
+ * for an answer, then those proposed or answered in the last two weeks, newest first.
+ */
+export async function recentTimeChanges(deps: Deps, courses: Map<string, Course>, people: Map<string, UserRecord>): Promise<AdminTimeChange[]> {
+  const now = deps.now();
+  const since = new Date(now.getTime() - TIME_CHANGES_DAYS * ONE_DAY).toISOString();
+  const [waiting, proposed, answered] = await Promise.all([
+    deps.store.find<RescheduleRequest>(C.rescheduleRequests, { status: 'pending' }),
+    deps.store.findRange<RescheduleRequest>(C.rescheduleRequests, {}, { field: 'createdAt', from: since }),
+    deps.store.findRange<RescheduleRequest>(C.rescheduleRequests, {}, { field: 'decidedAt', from: since }),
+  ]);
+  const open = (r: RescheduleRequest) => r.status === 'pending' && new Date(r.originalStartAt) > now && new Date(r.proposedStartAt) > now;
+  // An unanswered proposal lapses when the class, or the time proposed for it, comes.
+  const lapsed = (r: RescheduleRequest) => (r.originalStartAt < r.proposedStartAt ? r.originalStartAt : r.proposedStartAt);
+  const latest = (r: RescheduleRequest) => r.decidedAt || (open(r) ? r.createdAt : lapsed(r));
+  const all = [...new Map([...waiting.filter((r) => open(r) || lapsed(r) >= since), ...proposed, ...answered].map((r) => [r.id, r])).values()].sort(
+    (a, b) => Number(open(b)) - Number(open(a)) || latest(b).localeCompare(latest(a)) || (b.round || 1) - (a.round || 1),
+  );
+  return all.slice(0, Math.max(TIME_CHANGES_SHOWN, all.filter(open).length)).map((r) => ({
+    id: r.id,
+    sessionId: r.sessionId,
+    courseTitle: courses.get(r.courseId)?.title || 'Class',
+    requesterName: r.requesterName,
+    requesterRole: r.requesterRole,
+    waitingFor: r.requesterRole === 'mentor' ? 'the family' : people.get(r.mentorId)?.displayName || 'the mentor',
+    originalStartAt: r.originalStartAt,
+    proposedStartAt: r.proposedStartAt,
+    note: r.note,
+    status: r.status === 'pending' && !open(r) ? 'unanswered' : r.status,
+    createdAt: r.createdAt,
+    decidedAt: r.decidedAt,
+    deciderName: r.deciderName,
+    responseNote: r.responseNote,
+  }));
 }
 
 function summary(r: RescheduleRequest, proposals: number): RescheduleSummary {

@@ -472,6 +472,28 @@ export interface AdminOverview {
   lastJobRun?: { ranAt: string; notes: string[] };
   /** Every class happening now or starting in the next 24 hours, soonest first, so the team can join. */
   nextDayClasses: AdminUpcomingClass[];
+  /** New class times mentors and families proposed: those waiting for an answer first, then the last two weeks. */
+  timeChanges: AdminTimeChange[];
+}
+
+/** A proposed new time for one class, as the team sees it on the dashboard. */
+export interface AdminTimeChange {
+  id: string;
+  sessionId: string;
+  courseTitle: string;
+  requesterName: string;
+  requesterRole: 'student' | 'parent' | 'mentor';
+  /** Who has to answer: the mentor's name, or "the family". */
+  waitingFor: string;
+  originalStartAt: string;
+  proposedStartAt: string;
+  note?: string;
+  /** "unanswered": the class or the proposed time came before anyone answered. */
+  status: 'pending' | 'accepted' | 'declined' | 'unanswered';
+  createdAt: string;
+  decidedAt?: string;
+  deciderName?: string;
+  responseNote?: string;
 }
 
 /** A class on the team's dashboard, with the link to join it. */

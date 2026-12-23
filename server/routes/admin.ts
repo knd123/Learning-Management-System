@@ -1,3 +1,4 @@
+import { recentTimeChanges } from '../services/reschedule.ts';
 import { HIGHEST_GRADE, LOWEST_GRADE } from '../../shared/grades.ts';
 import { homeworkOnTime } from '../../shared/classes.ts';
 import crypto from 'node:crypto';
@@ -116,6 +117,7 @@ export function adminRoutes(deps: Deps): Router {
         .sort((a, b) => a.startAt.localeCompare(b.startAt));
       const people = await usersById(deps, [...new Set(nextDay.flatMap((s) => [courseById.get(s.courseId)!.mentorId, ...courseById.get(s.courseId)!.studentIds]))]);
       const overview: AdminOverview = {
+        timeChanges: await recentTimeChanges(deps, courseById, new Map(users.map((u) => [u.id, u]))),
         nextDayClasses: nextDay.map((s) => {
           const course = courseById.get(s.courseId)!;
           return {

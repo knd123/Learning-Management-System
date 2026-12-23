@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { CalendarClock, CheckCircle2, CircleAlert, Play, Video } from 'lucide-react';
 import { useState } from 'react';
-import type { AdminOverview, AdminUpcomingClass } from '../../../shared/api.ts';
+import type { AdminOverview, AdminTimeChange, AdminUpcomingClass } from '../../../shared/api.ts';
 import { Link } from 'react-router';
 import { isLive, useNow } from '../../components/Sessions.tsx';
 import { Badge, Button, ButtonLink, Card, EmptyState, ErrorBox, Loading, PageHeader, SectionTitle, StatTile, useToast } from '../../components/ui.tsx';
@@ -92,6 +92,59 @@ function NextDayClasses({ classes }: { classes: AdminUpcomingClass[] }) {
   );
 }
 
+const CHANGE_BADGE = {
+  pending: { tone: 'amber', label: 'Waiting for an answer' },
+  accepted: { tone: 'green', label: 'Accepted: class moved' },
+  declined: { tone: 'red', label: 'Declined: time kept' },
+  unanswered: { tone: 'gray', label: 'Not answered: time kept' },
+} as const;
+
+/** New class times mentors and families proposed, so the team sees every change. Nothing here needs the team's approval. */
+function TimeChanges({ changes }: { changes: AdminTimeChange[] }) {
+  const waiting = changes.filter((c) => c.status === 'pending').length;
+  return (
+    <section className="mb-8">
+      <SectionTitle>Class time changes</SectionTitle>
+      <p className="-mt-2 mb-3 text-sm text-ink-soft">
+        {waiting ? `${waiting} waiting for an answer. ` : ''}New times proposed by mentors and families in the last two weeks. They settle these between them; this is for your information.
+      </p>
+      {changes.length ? (
+        <Card>
+          <ul className="divide-y divide-sand-100">
+            {changes.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-56 flex-1">
+                  <Link to={`/mentor/sessions/${encodeURIComponent(c.sessionId)}`} className="font-semibold hover:underline">
+                    {c.courseTitle}
+                  </Link>
+                  <p className="text-sm">
+                    <span className="text-ink-soft">{fmtDateTime(c.originalStartAt)}</span> → <span className="font-medium">{fmtDateTime(c.proposedStartAt)}</span>
+                  </p>
+                  <p className="mt-0.5 text-sm text-ink-soft">
+                    Proposed by {c.requesterName}
+                    {c.requesterRole === 'mentor' ? ' (mentor)' : ''}, {fmtDateTime(c.createdAt)}
+                    {c.note && <> · “{c.note}”</>}
+                  </p>
+                  {c.status === 'pending' && <p className="text-sm text-ink-soft">Waiting for {c.waitingFor}</p>}
+                  {c.decidedAt && (
+                    <p className="text-sm text-ink-soft">
+                      {c.status === 'accepted' ? 'Accepted' : 'Declined'} by {c.deciderName}, {fmtDateTime(c.decidedAt)}
+                      {c.responseNote && <> · “{c.responseNote}”</>}
+                    </p>
+                  )}
+                </div>
+                <Badge tone={CHANGE_BADGE[c.status].tone}>{CHANGE_BADGE[c.status].label}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <p className="text-sm text-ink-muted">No new times proposed in the last two weeks.</p>
+      )}
+    </section>
+  );
+}
+
 function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
     <li className="flex items-start gap-3 py-3">
@@ -167,6 +220,7 @@ export default function AdminHome() {
         </Link>
       )}
       <NextDayClasses classes={data.nextDayClasses} />
+      <TimeChanges changes={data.timeChanges} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatTile label="Active students" value={counts.students} />
         <StatTile label="Active mentors" value={counts.mentors} />

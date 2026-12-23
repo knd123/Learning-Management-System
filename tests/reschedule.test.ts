@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import type { MentorOverview, MentorSessionDetail, ParentChildDetail, SessionView } from '../shared/api.ts';
+import type { AdminOverview, MentorOverview, MentorSessionDetail, ParentChildDetail, SessionView } from '../shared/api.ts';
 import type { AppNotification, ClassSession, Course, PublicUser, RescheduleRequest } from '../shared/types.ts';
 import { C } from '../server/db/store.ts';
 import { Client, seedAdmin, startHarness, type Harness } from './helpers.ts';
@@ -92,13 +92,18 @@ describe('families proposing a new class time, and parents seeing any week', () 
     assert.deepEqual(overview.rescheduleRequests.map((r) => [r.courseTitle, r.studentName, r.clashes]), [['Math with Nahom', 'Nahom Tadesse', []]]);
     const detail = await mentor.get<MentorSessionDetail>(`/api/mentor/sessions/${tue10()}`);
     const id = detail.rescheduleRequest!.request.id;
+    const onDashboard = async () => (await admin.get<AdminOverview>('/api/admin/overview')).timeChanges.map((c) => [c.courseTitle, c.requesterName, c.status, c.waitingFor, c.originalStartAt, c.proposedStartAt, c.deciderName]);
+    const change = ['Math with Nahom', 'Nahom Tadesse'];
+    const times = ['2026-11-10T21:00:00.000Z', '2026-11-11T22:00:00.000Z'];
+    assert.deepEqual(await onDashboard(), [[...change, 'pending', 'Sara Bekele', ...times, undefined]], 'the team sees the proposal on the dashboard');
 
     const accepted = await mentor.post<{ request: RescheduleRequest }>(`/api/mentor/reschedule-requests/${id}`, { decision: 'accept', note: 'See you Wednesday!' });
     assert.deepEqual([accepted.request.status, accepted.request.deciderName], ['accepted', 'Sara Bekele']);
     const moved = (await mentor.get<MentorSessionDetail>(`/api/mentor/sessions/${tue10()}`)).session;
     assert.deepEqual([moved.startAt, moved.endAt, moved.rescheduled], ['2026-11-11T22:00:00.000Z', '2026-11-11T23:00:00.000Z', true]);
 
-    for (const who of [student, parent]) assert.ok((await notices(who)).some((n) => n.title === 'Class moved: Math with Nahom'), 'student and parent are told');
+    for (const who of [student, parent, admin]) assert.ok((await notices(who)).some((n) => n.title === 'Class moved: Math with Nahom'), 'student, parent and team are told');
+    assert.deepEqual(await onDashboard(), [[...change, 'accepted', 'Sara Bekele', ...times, 'Sara Bekele']]);
     const familyEmails = h.mailer.sent.filter((e) => e.subject === 'Class moved: Math with Nahom is now Wed, Nov 11, 5:00 PM EST');
     assert.deepEqual(familyEmails.map((e) => e.to).sort(), [['nahom@example.com'], ['tigist@example.com']]);
     assert.match(familyEmails[0].text, /Note from Sara: See you Wednesday!/);
@@ -121,8 +126,25 @@ describe('families proposing a new class time, and parents seeing any week', () 
     const declined = (await notices(parent)).find((n) => n.title === 'New time not possible: Math with Nahom')!;
     assert.match(declined.body, /stays at its usual time\. “I teach another class then\.”/);
     assert.equal(h.mailer.sent.at(-1)!.to[0], 'tigist@example.com');
+    const told = (await notices(admin)).find((n) => n.title === 'New time declined: Math with Nahom')!;
+    assert.match(told.body, /^Sara Bekele declined Tigist Tadesse \(Nahom's parent\)'s proposal .* It stays at Thu, Nov 12, 4:00 PM EST\. “I teach another class then\.”$/);
+    const changes = (await admin.get<AdminOverview>('/api/admin/overview')).timeChanges;
+    assert.deepEqual(changes.map((c) => [c.status, c.responseNote]).sort(), [['accepted', 'See you Wednesday!'], ['declined', 'I teach another class then.']]);
     const [thursday] = await parent.get<SessionView[]>(`/api/parent/students/${nahom.id}/schedule?from=2026-11-12T05:00:00.000Z&to=2026-11-13T05:00:00.000Z`);
     assert.deepEqual([thursday.startAt, thursday.reschedule?.status, thursday.reschedule?.responseNote], ['2026-11-12T21:00:00.000Z', 'declined', 'I teach another class then.']);
+  });
+
+  it('tells the team when nobody answered in time, and drops changes older than two weeks', async () => {
+    const thu19 = `${course.id}_20261119T2100Z`;
+    await propose(mentor, `/api/mentor/sessions/${thu19}/reschedule`, '2026-11-20T22:30:00.000Z');
+    const statuses = async () => (await admin.get<AdminOverview>('/api/admin/overview')).timeChanges.map((c) => `${c.requesterRole} ${c.status}`);
+    assert.equal((await statuses())[0], 'mentor pending', 'waiting ones come first');
+    const before = h.clock.now;
+    h.clock.now = new Date('2026-11-19T22:30:00Z');
+    assert.ok((await statuses()).includes('mentor unanswered'));
+    h.clock.now = new Date('2026-12-10T12:00:00Z');
+    assert.deepEqual(await statuses(), []);
+    h.clock.now = before;
   });
 
   it('only lets parents ask about their own children', async () => {
