@@ -94,7 +94,7 @@ Demo logins (pick the matching role on the sign-in page):
 
 Abeba has a gift card waiting under Admin → Approvals, and the rating pop-up shows for each student's latest class.
 
-Without SMTP settings, emails are not sent. They appear under **Admin → Emails** instead. Without a `GEMINI_API_KEY`, parent reports use a standard template and AI quiz and homework generation is turned off.
+Without SMTP settings, emails are not sent. They appear under **Admin → Emails** instead. Without `GEMINI_PROJECT` or a `GEMINI_API_KEY`, parent reports use a standard template and AI quiz and homework generation is turned off.
 
 ## Go live on Google Cloud
 
@@ -103,7 +103,7 @@ Without SMTP settings, emails are not sent. They appear under **Admin → Emails
 - **Cloud Run** runs the app. It is built from the Dockerfile and scales to zero when idle, with at most 3 instances.
 - **Firestore** is the database, with point-in-time recovery and daily backups kept for 14 days.
 - **Cloud Storage** keeps uploaded files, closed to the public.
-- **Secret Manager** keeps the session, scheduled-job and admin secrets, plus the email and Gemini keys if you give them.
+- **Secret Manager** keeps the session, scheduled-job and admin secrets, plus the email password if you give it.
 - **Cloud Scheduler** calls the app every 10 minutes for reminders, quizzes and reports.
 - **Your domain** is connected to the app.
 
@@ -114,7 +114,6 @@ The app runs as its own service account that can reach only its database, bucket
 ```bash
 gcloud auth login                      # opens your browser
 SMTP_APP_PASSWORD="<app password for info@abugidaeducation.com>" \
-GEMINI_API_KEY="<Gemini API key>" \
 ./deploy/gcp/deploy.sh
 ```
 
@@ -192,7 +191,8 @@ Videos stream through Cloud Run, so each viewing counts as outgoing data: about 
 
 ## AI features
 
-These use Google Gemini (`GEMINI_API_KEY`, model `GEMINI_MODEL`, default `gemini-flash-latest`):
+These use Google Gemini. With `GEMINI_PROJECT` they are billed to that Google Cloud project each month: no key and no prepaid credits, and monthly quizzes use the half-price Flex rate. The server's service account needs `aiplatform.endpoints.predict`. A `GEMINI_API_KEY` works too. Spending stops at the monthly AI allowance in Admin → Settings.
+
 
 - **Monthly quizzes** come from the month's homework, the class report topics and the curriculum. They have at most 10 multiple-choice questions, are a step harder than homework (applying skills, multi-step reasoning) while staying grade-appropriate, and are tagged by skill so progress can be tracked per skill. Mentors can edit any question before or after publishing until a student has taken the quiz.
 - **Homework drafts.** The "Draft with AI" button on the homework form uses the curriculum and recent topics.

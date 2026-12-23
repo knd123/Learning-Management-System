@@ -15,7 +15,7 @@
 #   SMTP_APP_PASSWORD  Optional. Password for info@abugidaeducation.com on SMTP_HOST (a Google
 #                      app password for Gmail). Without it emails are only recorded in
 #                      Admin → Emails.
-#   GEMINI_API_KEY     Optional. Turns on AI quizzes, homework drafts and report writing.
+#   (AI quizzes, homework drafts and report writing are billed to this Google Cloud project; no key is needed.)
 #   GOOGLE_CLIENT_ID   Optional. OAuth client ID (Web application) for "Sign in with Google".
 #                      Not a secret. When not given, the one already on the service is kept.
 #   ADMIN_USERNAME     Optional. The one Abugida team sign-in (default "admin"). Its password is
@@ -117,7 +117,7 @@ fi
 [ "$BILLING" = "True" ] || note "Couldn't confirm billing; continuing (the next step fails if it's off)."
 run gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
   firestore.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudscheduler.googleapis.com \
-  drive.googleapis.com --quiet
+  drive.googleapis.com aiplatform.googleapis.com --quiet
 
 # --- 3. Database and file storage ---------------------------------------------
 step "Database (Firestore, $REGION)"
@@ -213,13 +213,6 @@ if [ -n "${SMTP_APP_PASSWORD:-}" ]; then
 else
   note "No SMTP_APP_PASSWORD: emails will only be recorded in Admin → Emails."
 fi
-if [ -n "${GEMINI_API_KEY:-}" ]; then
-  put_secret lms-gemini-key "$GEMINI_API_KEY"
-  SECRETS+=(lms-gemini-key)
-  SECRET_ENV+=",GEMINI_API_KEY=lms-gemini-key:latest"
-else
-  note "No GEMINI_API_KEY: AI quizzes and homework drafts stay off."
-fi
 
 # --- 5. Service accounts --------------------------------------------------------
 step "Service accounts"
@@ -227,7 +220,9 @@ RUN_SA="lms-runtime@${PROJECT}.iam.gserviceaccount.com"
 BUILD_SA="lms-builder@${PROJECT}.iam.gserviceaccount.com"
 exists gcloud iam service-accounts describe "$RUN_SA" || run gcloud iam service-accounts create lms-runtime --display-name="Abugida LMS app (Cloud Run)" --quiet
 exists gcloud iam service-accounts describe "$BUILD_SA" || run gcloud iam service-accounts create lms-builder --display-name="Abugida LMS builds" --quiet
-# The app reads and writes the database, its bucket and its secrets — nothing else.
+# The app reads and writes the database, its bucket and its secrets, and asks Gemini — nothing else.
+exists gcloud iam roles describe lmsAiCaller --project="$PROJECT" || run gcloud iam roles create lmsAiCaller --project="$PROJECT" --title="LMS AI caller" --permissions=aiplatform.endpoints.predict --quiet
+retry gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role="projects/$PROJECT/roles/lmsAiCaller" --condition=None --quiet
 retry gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role=roles/datastore.user --condition=None --quiet
 retry gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$RUN_SA" --role=roles/storage.objectAdmin --quiet
 for s in "${SECRETS[@]}"; do
@@ -261,7 +256,7 @@ run gcloud run deploy "$SERVICE" --source "$REPO_ROOT" --region "$REGION" \
   --build-service-account "projects/$PROJECT/serviceAccounts/$BUILD_SA" \
   --no-invoker-iam-check \
   --cpu 1 --memory 512Mi --min-instances 0 --max-instances 3 --concurrency 80 --timeout 900 \
-  --set-env-vars "^|^NODE_ENV=production|APP_URL=$APP_URL|DATA_BACKEND=firestore|FILE_BACKEND=gcs|STORAGE_BUCKET=$BUCKET|FIREBASE_PROJECT_ID=$PROJECT|ADMIN_USERNAME=$ADMIN_USERNAME|ADMIN_EMAIL=$COMPANY_EMAIL|EMAIL_FROM=Abugida Education <$COMPANY_EMAIL>|INTERNAL_SCHEDULER=false$EMAIL_ENV$GOOGLE_ENV" \
+  --set-env-vars "^|^NODE_ENV=production|APP_URL=$APP_URL|DATA_BACKEND=firestore|FILE_BACKEND=gcs|STORAGE_BUCKET=$BUCKET|FIREBASE_PROJECT_ID=$PROJECT|GEMINI_PROJECT=$PROJECT|ADMIN_USERNAME=$ADMIN_USERNAME|ADMIN_EMAIL=$COMPANY_EMAIL|EMAIL_FROM=Abugida Education <$COMPANY_EMAIL>|INTERNAL_SCHEDULER=false$EMAIL_ENV$GOOGLE_ENV" \
   --set-secrets "$SECRET_ENV" \
   --quiet
 RUN_URL="$([ -n "$DRY_RUN" ] && echo "https://$SERVICE-dry-run.a.run.app" || gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"

@@ -1,10 +1,10 @@
 import { reportNarrative } from './reportText.ts';
-import { GoogleGenAI, ThinkingLevel, Type, type BatchJob, type CreateBatchJobParameters, type GenerateContentParameters, type GenerateContentResponse, type GetBatchJobParameters, type InlinedRequest, type Schema } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, TrafficType, Type, type BatchJob, type CreateBatchJobParameters, type GenerateContentParameters, type GenerateContentResponse, type GetBatchJobParameters, type InlinedRequest, type Schema } from '@google/genai';
 import { aiCostUsd } from './aiPrices.ts';
 import type { QuizQuestion, ReportMetrics, ReportNarrative } from '../../shared/types.ts';
 
 export class AiUnavailableError extends Error {
-  constructor(message = 'AI features are not configured. Add a GEMINI_API_KEY to enable them.') {
+  constructor(message = 'AI features are not configured. Set GEMINI_PROJECT (Google Cloud billing) or GEMINI_API_KEY to enable them.') {
     super(message);
   }
 }
@@ -51,7 +51,7 @@ export interface AiUsage {
   model: string;
   inputTokens: number;
   outputTokens: number;
-  /** Made through Batch mode, at half price. */
+  /** Made through Batch mode or at the Flex rate, at half price. */
   batch?: boolean;
 }
 
@@ -93,7 +93,8 @@ export type QuizBatchResult =
 
 export interface AiService {
   readonly enabled: boolean;
-  generateQuiz(input: QuizGenInput): Promise<GeneratedQuestion[]>;
+  /** `background`: nobody is waiting for it, so it may take longer at half price. */
+  generateQuiz(input: QuizGenInput, opts?: { background?: boolean }): Promise<GeneratedQuestion[]>;
   generateHomework(input: HomeworkGenInput): Promise<{ title: string; instructions: string }>;
   writeReport(input: ReportGenInput): Promise<ReportNarrative>;
   outlineCurriculumPdf(pdf: Buffer, title: string): Promise<string>;
@@ -209,22 +210,43 @@ type Task = { lite: boolean; thinking?: ThinkingLevel };
 const QUIZ: Task = { lite: false, thinking: ThinkingLevel.MEDIUM };
 const WRITING: Task = { lite: true, thinking: ThinkingLevel.LOW };
 const READING: Task = { lite: true, thinking: ThinkingLevel.LOW };
-/** The most a batched quiz may write, thinking included: bounds what each one can cost. */
+/** The most a quiz may write, thinking included: bounds what each one can cost. */
 export const QUIZ_MAX_OUTPUT_TOKENS = 12_000;
+
+/** Google Cloud's Flex rate: half price, for requests that can wait for spare capacity. */
+const FLEX_HEADERS = { 'X-Vertex-AI-LLM-Request-Type': 'shared', 'X-Vertex-AI-LLM-Shared-Request-Type': 'flex' };
+/** How long a Flex request may wait before it is made at the standard rate instead. */
+const FLEX_TIMEOUT_MS = 120_000;
+const isBusy = (err: unknown) => {
+  const e = err as { status?: number; name?: string; message?: string };
+  return [408, 429, 499, 500, 503, 504].includes(e?.status || 0) || /abort|timeout|timed out|fetch failed/i.test(`${e?.name} ${e?.message}`);
+};
+
+/** An API key (billed to its AI Studio project) or a Google Cloud project (on its monthly bill, signed in as the server's own service account). */
+export type AiConnection = string | { project: string };
+
+function connect(to: AiConnection): GeminiClient {
+  if (typeof to === 'string') return new GoogleGenAI({ apiKey: to });
+  // Google Cloud's Batch mode needs a storage bucket; background quizzes use the Flex rate, which costs the same.
+  const { models } = new GoogleGenAI({ vertexai: true, project: to.project, location: 'global' });
+  return { models };
+}
 
 export class GeminiAi implements AiService {
   readonly enabled = true;
   private readonly client: GeminiClient;
   private readonly meter?: AiMeter;
   private readonly liteModel: string;
+  private readonly flex: boolean;
   readonly batchQuizzes: boolean;
 
   constructor(
-    apiKey: string,
+    connection: AiConnection,
     private readonly model: string,
     opts: { meter?: AiMeter; client?: GeminiClient; liteModel?: string } = {},
   ) {
-    this.client = opts.client || new GoogleGenAI({ apiKey });
+    this.client = opts.client || connect(connection);
+    this.flex = typeof connection !== 'string';
     this.batchQuizzes = Boolean(this.client.batches);
     this.meter = opts.meter;
     this.liteModel = opts.liteModel || model;
@@ -234,8 +256,21 @@ export class GeminiAi implements AiService {
    * Every request goes through here: refused when the month's AI allowance is used up, and what it
    * used is recorded. A model that doesn't take the thinking setting is asked again without it.
    */
-  private async generate(params: Omit<GenerateContentParameters, 'model'>, task: Task): Promise<GenerateContentResponse> {
+  private async generate(params: Omit<GenerateContentParameters, 'model'>, task: Task, background = false): Promise<GenerateContentResponse> {
     await this.meter?.check();
+    if (background && this.flex) {
+      const config = { ...params.config, httpOptions: { headers: FLEX_HEADERS, timeout: FLEX_TIMEOUT_MS } };
+      try {
+        return await this.request({ ...params, config }, task);
+      } catch (err) {
+        if (!isBusy(err)) throw err;
+        console.warn('[ai] no room at the Flex rate; asking at the standard rate:', err instanceof Error ? err.message.slice(0, 200) : err);
+      }
+    }
+    return this.request(params, task);
+  }
+
+  private async request(params: Omit<GenerateContentParameters, 'model'>, task: Task): Promise<GenerateContentResponse> {
     const model = task.lite ? this.liteModel : this.model;
     const thinking = task.thinking && /^gemini-([3-9]|flash|pro)/.test(model) ? { thinkingConfig: { thinkingLevel: task.thinking } } : {};
     let response: GenerateContentResponse;
@@ -250,26 +285,28 @@ export class GeminiAi implements AiService {
       model,
       inputTokens: u?.promptTokenCount || 0,
       outputTokens: (u?.candidatesTokenCount || 0) + (u?.thoughtsTokenCount || 0),
+      ...(u?.trafficType === TrafficType.ON_DEMAND_FLEX ? { batch: true } : {}),
     });
     return response;
   }
 
-  private async json<T>(prompt: string, schema: Schema, system: string, task: Task): Promise<T> {
+  private async json<T>(prompt: string, schema: Schema, system: string, task: Task, background = false): Promise<T> {
     const response = await this.generate(
       {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { systemInstruction: system, responseMimeType: 'application/json', responseSchema: schema, temperature: 0.4 },
+        config: { systemInstruction: system, responseMimeType: 'application/json', responseSchema: schema, temperature: 0.4, ...(task === QUIZ ? { maxOutputTokens: QUIZ_MAX_OUTPUT_TOKENS } : {}) },
       },
       task,
+      background,
     );
     const text = response.text;
     if (!text) throw new Error('The AI returned an empty response.');
     return JSON.parse(text) as T;
   }
 
-  async generateQuiz(input: QuizGenInput): Promise<GeneratedQuestion[]> {
+  async generateQuiz(input: QuizGenInput, opts: { background?: boolean } = {}): Promise<GeneratedQuestion[]> {
     const { prompt, system } = quizPrompt(input);
-    const raw = await this.json<unknown>(prompt, questionSchema, system, QUIZ);
+    const raw = await this.json<unknown>(prompt, questionSchema, system, QUIZ, opts.background);
     return validateQuestions(raw, input.questionCount);
   }
 

@@ -38,8 +38,10 @@ export const config = {
   storageBucket: env.STORAGE_BUCKET || undefined,
   maxUploadMb: Number(env.MAX_UPLOAD_MB || 25),
 
+  /** The Google Cloud project whose monthly bill pays for AI. Used instead of an API key when set. */
+  geminiProject: env.GEMINI_PROJECT || '',
   geminiApiKey: env.GEMINI_API_KEY || '',
-  geminiModel: env.GEMINI_MODEL || 'gemini-flash-latest',
+  geminiModel: env.GEMINI_MODEL || (env.GEMINI_PROJECT ? 'gemini-3.8-flash' : 'gemini-flash-latest'),
   /** Cheaper model for report wording and homework drafts. */
   geminiLiteModel: env.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite',
 

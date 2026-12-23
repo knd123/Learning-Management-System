@@ -47,6 +47,8 @@ interface RetryLock {
 const MAX_ATTEMPTS = 3;
 /** How often the scheduled job extends every class's three weeks of coming classes. */
 export const SESSION_SYNC_HOURS = 6;
+/** Stop starting new quizzes after this long, well inside the scheduled run's 15 minutes. */
+const QUIZ_RUN_MS = 7 * 60_000;
 /** A quiz batch still unfinished after this long is cancelled and its quizzes are made one by one. */
 export const QUIZ_BATCH_TIMEOUT_HOURS = 26;
 /** How often a class with nothing to quiz on yet is looked at again after quiz day. */
@@ -112,7 +114,8 @@ async function announceCurriculumWindow(deps: Deps, result: JobResult) {
  * The monthly quizzes, from quiz day to the end of the month. Where the AI can use Gemini's Batch mode
  * (half price, results within 24 hours), every class ready for its quiz goes into one batch and the
  * quizzes are saved on a later run when the results are in; a class whose batch failed, or whose
- * answer couldn't be used, gets its quiz made at once instead. Classes with nothing to assess yet are
+ * answer couldn't be used, gets its quiz made at once instead. On Google Cloud billing the quizzes are
+ * made one by one at the half-price Flex rate, as many as fit in QUIZ_RUN_MS; the next run goes on. Classes with nothing to assess yet are
  * looked at again every QUIZ_RECHECK_HOURS.
  */
 async function generateDueQuizzes(deps: Deps, courses: Course[], result: JobResult) {
@@ -121,7 +124,7 @@ async function generateDueQuizzes(deps: Deps, courses: Course[], result: JobResu
   const local = zonedParts(now, settings.timezone);
   if (local.day < settings.quizGenerationDay) return;
   if (!deps.ai.enabled) {
-    result.notes.push('Monthly quizzes were not generated because AI is not configured (GEMINI_API_KEY).');
+    result.notes.push('Monthly quizzes were not generated because AI is not configured (GEMINI_PROJECT or GEMINI_API_KEY).');
     return;
   }
   const month = `${local.year}-${String(local.month).padStart(2, '0')}`;
@@ -129,6 +132,7 @@ async function generateDueQuizzes(deps: Deps, courses: Course[], result: JobResu
   const batches = deps.ai.batchQuizzes && deps.ai.submitQuizBatch && deps.ai.quizBatchResults ? await collectQuizBatches(deps, courses, month, settings, publish, result) : null;
 
   let allowanceChecked = false;
+  const startedAt = Date.now();
   const waitId = `quizwait_${month}`;
   let wait: QuizWait | null = null;
   let waitChanged = false;
@@ -155,8 +159,12 @@ async function generateDueQuizzes(deps: Deps, courses: Course[], result: JobResu
       ready.push({ course, source });
       continue;
     }
+    if (Date.now() - startedAt > QUIZ_RUN_MS) {
+      result.notes.push('More monthly quizzes are being made; the next run goes on with them.');
+      break;
+    }
     const outcome = await withRetryLock(deps, `quizgen_${course.id}_${month}`, async () => {
-      await generateMonthlyQuiz(deps, course, month, settings, publish);
+      await generateMonthlyQuiz(deps, course, month, settings, { ...publish, background: true });
     });
     if (outcome === 'done') result.quizzesGenerated++;
     if (outcome === 'failed') result.notes.push(`Quiz generation failed for ${course.title}; it will be retried.`);

@@ -235,7 +235,7 @@ export default function AdminHome() {
           <SectionTitle>Platform setup</SectionTitle>
           <ul className="divide-y divide-sand-100">
             <StatusRow ok={status.emailLive} label="Email delivery" detail={status.emailLive ? 'Reminders and parent reports are emailed via SMTP.' : 'SMTP is not configured: emails are only recorded in the email log. Set SMTP_HOST, SMTP_USER and SMTP_PASS.'} />
-            <StatusRow ok={status.aiEnabled} label="AI (quizzes, homework drafts, report writing)" detail={status.aiEnabled ? 'Gemini is connected.' : 'Add GEMINI_API_KEY to enable AI quizzes and homework drafts. Parent reports use a standard template until then.'} />
+            <StatusRow ok={status.aiEnabled} label="AI (quizzes, homework drafts, report writing)" detail={status.aiEnabled ? 'Gemini is connected.' : 'Set GEMINI_PROJECT to enable AI quizzes and homework drafts. Parent reports use a standard template until then.'} />
             <StatusRow ok={status.dataBackend === 'firestore'} label="Database" detail={status.dataBackend === 'firestore' ? 'Firestore (production).' : `Local ${status.dataBackend} storage — fine for testing; use Firestore in production.`} />
           </ul>
         </Card>

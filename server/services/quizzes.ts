@@ -47,7 +47,7 @@ export async function generateMonthlyQuiz(
   course: Course,
   month: string,
   settings: Settings,
-  opts: { publish: boolean },
+  opts: { publish: boolean; background?: boolean },
 ): Promise<Quiz> {
   const id = quizIdFor(course.id, month);
   const existing = await deps.store.get<Quiz>(C.quizzes, id);
@@ -57,7 +57,7 @@ export async function generateMonthlyQuiz(
   }
   const source = await quizSource(deps, course, month, settings);
   if (!source) throw badRequest('There is no homework or class report for this month yet, so there is nothing to build a quiz from.');
-  return saveMonthlyQuiz(deps, course, month, settings, source, await deps.ai.generateQuiz(source.input), opts);
+  return saveMonthlyQuiz(deps, course, month, settings, source, await deps.ai.generateQuiz(source.input, { background: opts.background }), opts);
 }
 
 /** What a class's monthly quiz is built from: that month's homework and class topics, and its curriculum. Null when there is nothing yet. */
