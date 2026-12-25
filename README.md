@@ -191,7 +191,7 @@ Videos stream through Cloud Run, so each viewing counts as outgoing data: about 
 
 ## AI features
 
-These use Google Gemini. With `GEMINI_PROJECT` they are billed to that Google Cloud project each month: no key and no prepaid credits, and monthly quizzes use the half-price Flex rate. The server's service account needs `aiplatform.endpoints.predict`. A `GEMINI_API_KEY` works too. Spending stops at the monthly AI allowance in Admin → Settings.
+These use Google Gemini. With `GEMINI_PROJECT` they are billed to that Google Cloud project each month: no key and no prepaid credits, and monthly quizzes use the half-price Flex rate. The server's service account needs `aiplatform.endpoints.predict`. A `GEMINI_API_KEY` works too. Spending stops at the monthly AI allowance in Admin → Settings. A second limit there (CA$8) covers everything together, the website included: every 30 minutes the server reads the project's usage totals (`monitoring.timeSeries.list`), and recordings and AI pause CA$1 before it.
 
 
 - **Monthly quizzes** come from the month's homework, the class report topics and the curriculum. They have at most 10 multiple-choice questions, are a step harder than homework (applying skills, multi-step reasoning) while staying grade-appropriate, and are tagged by skill so progress can be tracked per skill. Mentors can edit any question before or after publishing until a student has taken the quiz.

@@ -7,6 +7,7 @@ import { config } from './config.ts';
 import { C } from './db/store.ts';
 import type { Deps } from './deps.ts';
 import { DisabledAi, GeminiAi } from './services/ai.ts';
+import { GoogleCloudMeter } from './services/cloudCosts.ts';
 import { GoogleDriveVideos } from './services/drive.ts';
 import { LogMailer, SmtpMailer } from './services/email.ts';
 import { GoogleIdTokenVerifier } from './services/google.ts';
@@ -24,6 +25,7 @@ async function main() {
     mailer: config.smtp.host ? new SmtpMailer(config.smtp, config.emailFrom) : new LogMailer(),
     ai: config.geminiProject || config.geminiApiKey ? new GeminiAi(config.geminiProject ? { project: config.geminiProject } : config.geminiApiKey, config.geminiModel, { meter: aiAllowance, liteModel: config.geminiLiteModel }) : new DisabledAi(),
     videos: new GoogleDriveVideos(),
+    cloud: config.isProduction && config.geminiProject ? new GoogleCloudMeter(config.geminiProject) : null,
     google: config.googleClientId ? new GoogleIdTokenVerifier(config.googleClientId) : null,
     now: () => new Date(),
     appUrl: config.appUrl,

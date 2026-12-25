@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rewardMinScore: 90,
   videoMonthlyGb: 4,
   aiMonthlyLimitCad: 1,
+  monthlyCapCad: 8,
   allowMentorSignup: true,
   allowParentSignup: true,
   siblingDiscountPercent: 5,

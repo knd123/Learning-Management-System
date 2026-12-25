@@ -766,6 +766,11 @@ export interface MonthlyUsage {
   /** Estimated from Google's list prices, rounded up. */
   aiCad: number;
   aiLimitCad: number;
+  /** Hosting of the portal and website plus the portal's AI so far; absent until Google's figures were read this month. */
+  totalCad?: number;
+  capCad: number;
+  /** True while recordings and AI wait for next month because the total is close to the cap. */
+  capReached: boolean;
   aiRequests: number;
 }
 

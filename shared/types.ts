@@ -811,6 +811,11 @@ export interface Settings {
   videoMonthlyGb: number;
   /** AI features (quizzes, report wording, homework drafts) pause for the rest of the month once they have cost this much. */
   aiMonthlyLimitCad: number;
+  /**
+   * The most the portal and website may cost in a month, all Google Cloud costs together except the website's
+   * own assistant (which has its own CA$2 limit). Recordings and the portal's AI pause a little before it.
+   */
+  monthlyCapCad: number;
   updatedAt: string;
 }
 

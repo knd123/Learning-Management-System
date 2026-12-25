@@ -11,7 +11,7 @@ import { emailButton, emailLayout, escapeHtml, sendEmail } from './email.ts';
 import { finalizeExpiredSessions, purgeOldSnapshots } from './proctoring.ts';
 import type { QuizBatch } from './ai.ts';
 import { generateMonthlyQuiz, quizIdFor, quizSource, saveMonthlyQuiz, type QuizSource } from './quizzes.ts';
-import { aiAllowanceLeft } from './usage.ts';
+import { aiAllowanceLeft, refreshHostingCost } from './usage.ts';
 import { sendRecordingReminders } from './recordings.ts';
 import { askMentorsToReview, generateParentReport, reportIdFor, sendParentReport } from './reports.ts';
 import { ensureSessions } from './schedule.ts';
@@ -297,6 +297,8 @@ export async function runScheduledJobs(deps: Deps): Promise<JobResult> {
   const courses = await deps.store.find<Course>(C.courses, { active: true });
 
   const steps: Array<[string, () => Promise<void>]> = [
+    // First, so the steps after it know whether the monthly limit leaves room for AI.
+    ['monthly costs', () => refreshHostingCost(deps)],
     ['sessions', async () => {
       // Setting up or changing a class creates its coming classes at once; this only keeps the
       // three-week window rolling, so every SESSION_SYNC_HOURS is plenty (and saves reading every

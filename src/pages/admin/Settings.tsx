@@ -137,8 +137,19 @@ export default function AdminSettings() {
           <div className="sm:col-span-2">
             <h2 className="font-semibold">Monthly allowances</h2>
             <p className="mt-1 text-sm text-ink-soft">
-              Keep the Google Cloud bill for the portal and website under about CA$5 a month. When one runs out, that feature pauses until the 1st and the team gets a notice; raise it here to turn it back on.
+              Keep the Google Cloud bill for the portal and website within budget. When one runs out, that feature pauses until the 1st and the team gets a notice; raise it here to turn it back on.
             </p>
+          </div>
+          <Field
+            label="Everything together (CA$ per month)"
+            hint="The portal and website, except the website's assistant, which has its own CA$2 limit. Recordings and the portal's AI pause CA$1 before this; pages, classes and homework always keep working."
+          >
+            {(id) => <Input id={id} type="number" min={2} max={100} step={0.5} value={form.monthlyCapCad} onChange={(e) => set({ monthlyCapCad: Number(e.target.value) })} />}
+          </Field>
+          <div className="text-sm">
+            <p className="font-medium">This month so far</p>
+            <p className="mt-1 text-lg font-semibold">{usage.data?.totalCad === undefined ? 'Not measured yet' : `About CA$${usage.data.totalCad.toFixed(2)}`}</p>
+            <p className="text-xs text-ink-muted">{usage.data?.capReached ? `Recordings and AI are paused until ${usage.data.resetsOn}.` : "Estimated from Google's usage figures every 30 minutes, rounded up."}</p>
           </div>
           <Field label="Recording playback (GB per month)" hint={`An hour-long class is about 0.8 GB each time it is watched; each GB costs about CA$0.20 (4 GB ≈ five viewings).${usage.data ? ` This month: ${usage.data.videoGb} GB.` : ''}`}>
             {(id) => <Input id={id} type="number" min={0} max={500} step={1} value={form.videoMonthlyGb} onChange={(e) => set({ videoMonthlyGb: Number(e.target.value) })} />}
@@ -146,7 +157,7 @@ export default function AdminSettings() {
           <Field label="AI features (CA$ per month)" hint={`Monthly quizzes (made at Google's half-price rate), report wording and homework drafts, estimated at Google's prices.${usage.data ? ` This month: CA$${usage.data.aiCad.toFixed(2)} over ${usage.data.aiRequests} request${usage.data.aiRequests === 1 ? '' : 's'}.` : ''}`}>
             {(id) => <Input id={id} type="number" min={0} max={100} step={0.25} value={form.aiMonthlyLimitCad} onChange={(e) => set({ aiMonthlyLimitCad: Number(e.target.value) })} />}
           </Field>
-          {usage.data && <p className="text-xs text-ink-muted sm:col-span-2">Both reset on {usage.data.resetsOn} (Google's billing month, Pacific time).</p>}
+          {usage.data && <p className="text-xs text-ink-muted sm:col-span-2">All reset on {usage.data.resetsOn} (Google's billing month, Pacific time).</p>}
         </Card>
 
         <div className="flex items-center gap-4">

@@ -117,7 +117,7 @@ fi
 [ "$BILLING" = "True" ] || note "Couldn't confirm billing; continuing (the next step fails if it's off)."
 run gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
   firestore.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudscheduler.googleapis.com \
-  drive.googleapis.com aiplatform.googleapis.com --quiet
+  drive.googleapis.com aiplatform.googleapis.com monitoring.googleapis.com --quiet
 
 # --- 3. Database and file storage ---------------------------------------------
 step "Database (Firestore, $REGION)"
@@ -223,6 +223,9 @@ exists gcloud iam service-accounts describe "$BUILD_SA" || run gcloud iam servic
 # The app reads and writes the database, its bucket and its secrets, and asks Gemini — nothing else.
 exists gcloud iam roles describe lmsAiCaller --project="$PROJECT" || run gcloud iam roles create lmsAiCaller --project="$PROJECT" --title="LMS AI caller" --permissions=aiplatform.endpoints.predict --quiet
 retry gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role="projects/$PROJECT/roles/lmsAiCaller" --condition=None --quiet
+# It also reads the project's usage totals, for the monthly limit in Settings.
+exists gcloud iam roles describe lmsUsageReader --project="$PROJECT" || run gcloud iam roles create lmsUsageReader --project="$PROJECT" --title="LMS usage reader" --permissions=monitoring.timeSeries.list --quiet
+retry gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role="projects/$PROJECT/roles/lmsUsageReader" --condition=None --quiet
 retry gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role=roles/datastore.user --condition=None --quiet
 retry gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$RUN_SA" --role=roles/storage.objectAdmin --quiet
 for s in "${SECRETS[@]}"; do

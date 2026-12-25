@@ -961,6 +961,7 @@ export function adminRoutes(deps: Deps): Router {
         rewardMinScore: num(b.rewardMinScore ?? current.rewardMinScore, 'Gift card score', { min: 50, max: 100 })!,
         videoMonthlyGb: num(b.videoMonthlyGb ?? current.videoMonthlyGb, 'Recording playback allowance', { min: 0, max: 500 })!,
         aiMonthlyLimitCad: Math.round(num(b.aiMonthlyLimitCad ?? current.aiMonthlyLimitCad, 'AI allowance', { min: 0, max: 100 })! * 100) / 100,
+        monthlyCapCad: num(b.monthlyCapCad ?? current.monthlyCapCad, 'Total monthly limit', { min: 2, max: 100 })!,
         updatedAt: deps.now().toISOString(),
       };
       await deps.store.put(C.settings, next);
